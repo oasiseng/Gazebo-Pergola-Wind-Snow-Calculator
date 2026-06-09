@@ -1,0 +1,1489 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gazebo &amp; Pergola Wind + Snow Screening Calculator (Open / Free Roof)</title>
+  <meta name="description" content="Free preliminary screening calculator for open-roof gazebos and pergolas: ASCE 7 free-roof wind pressures (CN method), snow loads, NDS member screening, and anchorage demand. Educational tool - not a sealed engineering design.">
+  <style>
+    :root{
+      --ink:#101826;
+      --muted:#5d6b7c;
+      --line:#dbe2ea;
+      --panel:#ffffff;
+      --bg:#eef1f5;
+      --blue:#2563a8;
+      --teal:#0f766e;
+      --green:#15803d;
+      --amber:#b45309;
+      --red:#b91c1c;
+      --soft-blue:#eaf2fb;
+      --soft-green:#eaf6ee;
+      --soft-amber:#fdf3e3;
+      --soft-red:#fbecec;
+      --field:#f8fafc;
+      --shadow:0 10px 30px rgba(15,23,42,0.08);
+      --font:"Inter","Segoe UI",Roboto,system-ui,Arial,sans-serif;
+      --mono:"JetBrains Mono",Consolas,Menlo,Monaco,monospace;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family:var(--font);
+      color:var(--ink);
+      background:
+        radial-gradient(1200px 400px at 80% -100px, rgba(37,99,168,0.08), transparent),
+        var(--bg);
+      line-height:1.45;
+    }
+    header{
+      background:linear-gradient(135deg,#13273f 0%,#1d3a5f 60%,#1f4d6e 100%);
+      color:#f1f5f9;
+      padding:18px 22px;
+      position:sticky;
+      top:0;
+      z-index:10;
+      box-shadow:0 2px 14px rgba(15,23,42,0.25);
+    }
+    .topbar{
+      max-width:1500px;
+      margin:0 auto;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:16px;
+    }
+    .brand h1{font-size:20px;line-height:1.2;margin:0;font-weight:750;letter-spacing:0.1px}
+    .brand p{margin:4px 0 0;color:#b9c8d8;font-size:12.5px;max-width:760px}
+    .brand .rev{color:#7dd3fc;font-weight:650}
+    .actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+    button{
+      appearance:none;
+      border:1px solid rgba(255,255,255,0.25);
+      background:rgba(255,255,255,0.08);
+      color:#f1f5f9;
+      border-radius:7px;
+      padding:9px 13px;
+      font-weight:650;
+      font-size:13px;
+      cursor:pointer;
+      transition:background 0.15s ease;
+    }
+    button:hover{background:rgba(255,255,255,0.16)}
+    button.primary{background:#15803d;border-color:#15803d}
+    button.primary:hover{background:#166f37}
+    button.blue{background:#2563a8;border-color:#2563a8}
+    button.blue:hover{background:#1f578f}
+    main button{
+      border:1px solid var(--line);
+      background:#fff;
+      color:var(--ink);
+    }
+    main button:hover{background:#f1f5f9}
+    main{
+      max-width:1500px;
+      margin:0 auto;
+      padding:18px 22px 48px;
+      display:grid;
+      grid-template-columns:minmax(370px,430px) 1fr;
+      gap:18px;
+      align-items:start;
+    }
+    .panel{
+      background:var(--panel);
+      border:1px solid var(--line);
+      border-radius:10px;
+      box-shadow:var(--shadow);
+      overflow:hidden;
+    }
+    .controls{
+      position:sticky;
+      top:92px;
+      max-height:calc(100vh - 112px);
+      overflow:auto;
+    }
+    section.group{padding:16px;border-bottom:1px solid var(--line)}
+    section.group:last-child{border-bottom:0}
+    .group h2{
+      margin:0 0 12px;
+      font-size:12px;
+      text-transform:uppercase;
+      letter-spacing:0.6px;
+      color:#1d3a5f;
+      font-weight:800;
+      display:flex;
+      align-items:center;
+      gap:8px;
+    }
+    .group h2::before{
+      content:"";
+      width:8px;height:8px;border-radius:2px;
+      background:linear-gradient(135deg,#2563a8,#0f766e);
+      display:inline-block;
+    }
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .grid.three{grid-template-columns:1fr 1fr 1fr}
+    .field{display:flex;flex-direction:column;gap:4px;min-width:0}
+    label{font-size:12px;color:#334155;font-weight:650}
+    input,select,textarea{
+      width:100%;
+      border:1px solid #c6d0dc;
+      background:var(--field);
+      color:var(--ink);
+      border-radius:7px;
+      padding:8px 9px;
+      font:13px var(--font);
+      min-height:36px;
+    }
+    input:focus,select:focus,textarea:focus{outline:2px solid rgba(37,99,168,0.35);outline-offset:0;border-color:#2563a8}
+    textarea{min-height:72px;resize:vertical}
+    details{
+      border:1px solid var(--line);
+      border-radius:8px;
+      padding:10px;
+      background:#fbfcfe;
+      margin-top:10px;
+    }
+    summary{cursor:pointer;font-weight:750;color:#1d3a5f;font-size:13px}
+    .hint{font-size:11px;color:var(--muted)}
+    .results{display:flex;flex-direction:column;gap:18px}
+    .kpi-grid{
+      display:grid;
+      grid-template-columns:repeat(5,minmax(0,1fr));
+      gap:10px;
+      padding:14px;
+    }
+    .kpi{
+      border:1px solid var(--line);
+      border-left:4px solid #94a3b8;
+      border-radius:8px;
+      padding:12px;
+      background:#fff;
+      min-height:110px;
+    }
+    .kpi .label{color:var(--muted);font-size:11px;font-weight:750;text-transform:uppercase;letter-spacing:0.4px}
+    .kpi .value{font:750 24px/1.1 var(--font);margin:8px 0 6px}
+    .kpi .sub{font-size:12px;color:var(--muted)}
+    .status-pass{background:var(--soft-green);border-left-color:var(--green)}
+    .status-warn{background:var(--soft-amber);border-left-color:var(--amber)}
+    .status-fail{background:var(--soft-red);border-left-color:var(--red)}
+    .status-info{background:var(--soft-blue);border-left-color:var(--blue)}
+    .content{padding:16px}
+    .split{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+    .decision{
+      border-left:5px solid var(--amber);
+      background:var(--soft-amber);
+      padding:14px 16px;
+      border-radius:8px;
+      margin-bottom:14px;
+    }
+    .decision.pass{border-left-color:var(--green);background:var(--soft-green)}
+    .decision.fail{border-left-color:var(--red);background:var(--soft-red)}
+    .decision h2{margin:0 0 6px;font-size:18px}
+    .decision p{margin:0;color:#334155}
+    table{width:100%;border-collapse:collapse;font-size:13px;background:#fff}
+    th,td{border-bottom:1px solid var(--line);padding:8px 9px;vertical-align:top;text-align:left}
+    th{font-size:11px;text-transform:uppercase;letter-spacing:0.3px;color:#46566a;background:#f4f7fa}
+    td.num,th.num{text-align:right;font-family:var(--mono)}
+    .section-title{margin:0 0 10px;font-size:16px;font-weight:800;color:#13273f}
+    .calc-note{color:var(--muted);font-size:12px;margin:8px 0 0}
+    .roof-viz{
+      min-height:310px;
+      border:1px solid var(--line);
+      border-radius:8px;
+      background:#ffffff;
+      display:flex;align-items:center;justify-content:center;
+      padding:10px;
+    }
+    svg text{font-family:var(--mono)}
+    .report{background:#fff;border:1px solid var(--line);border-radius:10px;padding:24px}
+    .report h2{font-size:20px;margin:0 0 8px;color:#13273f}
+    .report h3{font-size:15px;margin:22px 0 8px;color:#1d3a5f;border-bottom:2px solid #e3eaf2;padding-bottom:4px}
+    .report p{margin:0 0 10px}
+    .report ul{margin:0 0 12px 20px;padding:0}
+    .report li{margin-bottom:5px}
+    .pill{
+      display:inline-flex;align-items:center;
+      padding:3px 9px;border-radius:999px;
+      font-size:11px;font-weight:800;
+      border:1px solid var(--line);background:#fff;color:#334155;
+    }
+    .pill.pass{background:var(--soft-green);border-color:#b5d9c3;color:#166534}
+    .pill.warn{background:var(--soft-amber);border-color:#e8cf9d;color:#92580e}
+    .pill.fail{background:var(--soft-red);border-color:#eabfbf;color:#991b1b}
+    .small-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+    .lead-out{
+      white-space:pre-wrap;
+      font:12px/1.5 var(--mono);
+      background:#0f172a;color:#e2e8f0;
+      border-radius:8px;padding:14px;
+      max-height:240px;overflow:auto;
+    }
+    .badge{
+      display:inline-block;font-size:10.5px;font-weight:700;
+      color:#1d3a5f;background:#e7eef7;border:1px solid #c9d8ea;
+      border-radius:5px;padding:2px 7px;margin-left:6px;vertical-align:middle;
+    }
+    @media (max-width:1200px){
+      main{grid-template-columns:1fr}
+      .controls{position:static;max-height:none}
+      .kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+    }
+    @media (max-width:720px){
+      header{position:static}
+      .topbar{align-items:flex-start;flex-direction:column}
+      main{padding:12px;gap:12px}
+      .grid,.grid.three,.split{grid-template-columns:1fr}
+      .kpi-grid{grid-template-columns:1fr}
+    }
+    .public-banner{
+      max-width:1500px;
+      margin:14px auto 0;
+      padding:10px 22px;
+      font-size:13px;
+      color:#7a4a08;
+      background:var(--soft-amber);
+      border:1px solid #e8cf9d;
+      border-radius:8px;
+    }
+    .public-banner a{color:#92580e;font-weight:700}
+    @media (max-width:1200px){.public-banner{margin:12px}}
+    .site-footer{
+      background:#13273f;
+      color:#c7d3e0;
+      margin-top:30px;
+      padding:28px 22px 36px;
+      font-size:12.5px;
+    }
+    .footer-inner{max-width:1100px;margin:0 auto}
+    .site-footer h3{color:#f1f5f9;margin:0 0 10px;font-size:14px;text-transform:uppercase;letter-spacing:0.6px}
+    .site-footer p{margin:0 0 10px;line-height:1.55}
+    .site-footer a{color:#7dd3fc}
+    .footer-brand{font-size:14px;color:#e8eef4;border-top:1px solid rgba(255,255,255,0.15);padding-top:12px;margin-top:14px}
+    .footer-license{color:#8da2b8;font-size:11.5px}
+    .modal-overlay{
+      position:fixed;inset:0;z-index:100;
+      background:rgba(8,15,26,0.72);
+      display:flex;align-items:center;justify-content:center;padding:18px;
+    }
+    .modal-overlay.hidden{display:none}
+    .modal-card{
+      background:#fff;border-radius:12px;max-width:640px;width:100%;
+      padding:26px 28px;box-shadow:0 24px 70px rgba(0,0,0,0.45);
+      max-height:90vh;overflow:auto;
+    }
+    .modal-card h2{margin:0 0 12px;font-size:19px;color:#13273f}
+    .modal-card ul{margin:0 0 18px 18px;padding:0}
+    .modal-card li{margin-bottom:8px;font-size:13.5px;line-height:1.5}
+    .modal-accept{width:100%;background:#15803d;border-color:#15803d;color:#fff;font-size:14px;padding:12px}
+    @media print{
+      header,.controls,.no-print{display:none!important}
+      body{background:#fff}
+      main{display:block;max-width:none;padding:0}
+      .results>.panel:not(.print-keep){display:none}
+      .report{border:0;border-radius:0;padding:0;box-shadow:none}
+      .report table{page-break-inside:avoid}
+      @page{size:letter;margin:0.6in}
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="topbar">
+      <div class="brand">
+        <h1>Gazebo &amp; Pergola Wind + Snow Screening Calculator</h1>
+        <p>Open / free-roof wind pressures (ASCE 7 C_N method), snow load with P<sub>g</sub>&rarr;P<sub>f</sub> conversion, NDS member screening, anchorage demand, and lead qualification report. <strong>Preliminary screening &amp; education only &mdash; NOT engineering advice and NOT a sealed design.</strong> <span class="rev">Rev. 2026-06-09 (open-roof method)</span> &middot; A free tool by <a href="https://www.oasisengineering.com" style="color:#7dd3fc">Oasis Engineering LLC</a>.</p>
+      </div>
+      <div class="actions">
+        <button type="button" onclick="loadSample()">Load Sample Inputs</button>
+        <button type="button" onclick="copySummary()">Copy Summary</button>
+        <button type="button" onclick="downloadLead()">Download JSON</button>
+        <button type="button" onclick="emailResults()" class="blue">Email Results</button>
+        <button type="button" onclick="window.print()" class="primary">Print Report</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="public-banner no-print">&#9888; <strong>Screening &amp; education only.</strong> This tool is NOT engineering advice, NOT a sealed design, and NOT a substitute for a licensed Professional Engineer. Verify all inputs, coefficients, and code editions independently. <a href="#disclaimer">Full disclaimer</a></div>
+  <main>
+    <aside class="panel controls">
+      <section class="group">
+        <h2>Lead</h2>
+        <div class="grid">
+          <div class="field"><label for="leadName">Client name</label><input id="leadName" value="" placeholder="Your name"></div>
+          <div class="field"><label for="leadEmail">Email</label><input id="leadEmail" value=""></div>
+          <div class="field"><label for="leadPhone">Phone</label><input id="leadPhone" value=""></div>
+          <div class="field"><label for="jurisdiction">Jurisdiction</label><input id="jurisdiction" value="" placeholder="County / city AHJ"></div>
+        </div>
+        <div class="field" style="margin-top:10px"><label for="siteAddress">Project address</label><input id="siteAddress" value="" placeholder="Project location"></div>
+        <div class="field" style="margin-top:10px"><label for="leadNotes">Lead notes</label><textarea id="leadNotes" placeholder="Kit brand/model, site conditions, what you need..."></textarea></div>
+      </section>
+
+      <section class="group">
+        <h2>Gazebo Geometry</h2>
+        <div class="field"><label for="product">Product / model</label><input id="product" value="" placeholder="Kit brand / model / size"></div>
+        <div class="grid" style="margin-top:10px">
+          <div class="field"><label for="roofType">Roof type</label><select id="roofType"><option value="hip" selected>Hip (pitched analog)</option><option value="gable">Gable / pitched</option><option value="lowslope">Low slope / flat</option></select></div>
+          <div class="field"><label for="slopeDeg">Roof slope angle, deg</label><input id="slopeDeg" type="number" value="20" step="0.1"></div>
+          <div class="field"><label for="roofLength">Roof length, ft</label><input id="roofLength" type="number" value="16" step="0.001"></div>
+          <div class="field"><label for="roofWidth">Roof width, ft</label><input id="roofWidth" type="number" value="12" step="0.001"></div>
+          <div class="field"><label for="meanRoofHeight">Mean roof height, ft</label><input id="meanRoofHeight" type="number" value="9.5" step="0.001"></div>
+          <div class="field"><label for="deadLoadTotal">Total dead load, lb</label><input id="deadLoadTotal" type="number" value="900" step="1"></div>
+          <div class="field"><label for="postsLong">Posts along length</label><input id="postsLong" type="number" value="2" step="1"></div>
+          <div class="field"><label for="postsWide">Posts along width</label><input id="postsWide" type="number" value="2" step="1"></div>
+          <div class="field"><label for="anchorsPerPost">Anchors per post</label><input id="anchorsPerPost" type="number" value="2" step="1"></div>
+          <div class="field"><label for="postLineCount">Posts on tension line</label><input id="postLineCount" type="number" value="2" step="1"></div>
+        </div>
+        <div class="grid" style="margin-top:10px">
+          <div class="field"><label for="baseWidth">Overturning base width, ft</label><input id="baseWidth" type="number" value="11" step="0.001"><span class="hint">Use dimension perpendicular to wind for worst case.</span></div>
+          <div class="field"><label for="baseLength">Base length, ft</label><input id="baseLength" type="number" value="15" step="0.001"></div>
+        </div>
+        <p class="hint">ASCE 7 free-roof figures cover monoslope, pitched, and troughed shapes. A hip open roof is not directly tabulated; this tool uses the pitched free-roof coefficients as the closest analog (disclosed in the report).</p>
+      </section>
+
+      <section class="group">
+        <h2>Wind <span class="badge">ASCE 7 Ch. 27 + 30, open buildings</span></h2>
+        <div class="grid">
+          <div class="field"><label for="codeEd">Wind standard</label><select id="codeEd"><option value="ASCE7-22">ASCE 7-22</option><option value="ASCE7-16" selected>ASCE 7-16</option></select></div>
+          <div class="field"><label for="windSpeed">Vult, mph</label><input id="windSpeed" type="number" value="115" step="1"></div>
+          <div class="field"><label for="exposure">Exposure</label><select id="exposure"><option value="B">B</option><option value="C" selected>C</option><option value="D">D</option></select></div>
+          <div class="field"><label for="effectiveArea">C&amp;C effective area, sf</label><input id="effectiveArea" type="number" value="10" step="1"></div>
+          <div class="field"><label for="Kzt">Kzt</label><input id="Kzt" type="number" value="1.0" step="0.01"></div>
+          <div class="field"><label for="Ke">Ke</label><input id="Ke" type="number" value="1.0" step="0.01"></div>
+          <div class="field"><label for="Kd">Kd</label><input id="Kd" type="number" value="0.85" step="0.01"><span class="hint">0.85 for buildings incl. open.</span></div>
+          <div class="field"><label for="flowCond">Wind flow below roof</label><select id="flowCond"><option value="envelope" selected>Envelope (worst of both)</option><option value="obst">Obstructed (&gt;50% blocked)</option><option value="clear">Clear (unobstructed)</option></select></div>
+        </div>
+        <div class="grid" style="margin-top:10px">
+          <div class="field"><label for="globalMethod">Global uplift method</label><select id="globalMethod"><option value="mwfrs" selected>MWFRS C_N (Fig. 27.3-5)</option><option value="cn">Legacy global Cn screen</option><option value="weighted">Area-weighted C&amp;C screen</option></select></div>
+          <div class="field"><label for="globalCN">Legacy global Cn</label><input id="globalCN" type="number" value="2.0" step="0.05"><span class="hint">Used only by the legacy screen.</span></div>
+          <div class="field"><label for="lateralCoeff">Lateral drag coeff.</label><input id="lateralCoeff" type="number" value="0.60" step="0.01"><span class="hint">Screening Cf; refine per Ch. 29.</span></div>
+          <div class="field"><label for="lateralHeight">Lateral force height, ft</label><input id="lateralHeight" type="number" value="8.5" step="0.1"></div>
+          <div class="field"><label for="minPressure">C&amp;C min pressure, psf</label><input id="minPressure" type="number" value="16" step="1"><span class="hint">ASCE 7 Sec. 30.2.2.</span></div>
+        </div>
+        <details>
+          <summary>Roof C_N overrides (free-roof net pressure coefficients)</summary>
+          <div class="small-actions">
+            <button type="button" onclick="applySeed()">Fill with table values</button>
+            <button type="button" onclick="clearSeed()">Clear (use auto)</button>
+          </div>
+          <div class="grid three" style="margin-top:10px">
+            <div class="field"><label for="z3n">Z3 C_N uplift</label><input id="z3n" type="number" step="0.01" placeholder="auto"></div>
+            <div class="field"><label for="z2n">Z2 C_N uplift</label><input id="z2n" type="number" step="0.01" placeholder="auto"></div>
+            <div class="field"><label for="z1n">Z1 C_N uplift</label><input id="z1n" type="number" step="0.01" placeholder="auto"></div>
+            <div class="field"><label for="z3p">Z3 C_N downward</label><input id="z3p" type="number" step="0.01" placeholder="auto"></div>
+            <div class="field"><label for="z2p">Z2 C_N downward</label><input id="z2p" type="number" step="0.01" placeholder="auto"></div>
+            <div class="field"><label for="z1p">Z1 C_N downward</label><input id="z1p" type="number" step="0.01" placeholder="auto"></div>
+          </div>
+          <p class="hint">Auto values are open-building pitched free-roof net pressure coefficients C_N from ASCE 7-16/-22 Fig. 30.7-2 (= 7-10 Fig. 30.8-2), linearly interpolated on slope, stepped on effective wind area vs zone width a, and enveloped over clear/obstructed flow when selected. Pressure p = q&middot;G&middot;C_N with G = 0.85. Leave blank for auto; enter values to override (overrides bypass area stepping).</p>
+        </details>
+      </section>
+
+      <section class="group">
+        <h2>Snow + Gravity <span class="badge">ASCE 7 Ch. 7</span></h2>
+        <div class="grid">
+          <div class="field"><label for="snowBasis">Snow input basis</label><select id="snowBasis"><option value="roof">Roof snow given (AHJ value)</option><option value="ground" selected>Ground snow Pg (convert)</option></select></div>
+          <div class="field"><label for="snowLoad">Roof snow load, psf</label><input id="snowLoad" type="number" value="20" step="1"><span class="hint">Used directly when basis = roof.</span></div>
+          <div class="field"><label for="pg">Ground snow Pg, psf</label><input id="pg" type="number" value="20" step="1"></div>
+          <div class="field"><label for="ceSnow">Exposure factor Ce</label><input id="ceSnow" type="number" value="0.9" step="0.05"><span class="hint">Fully exposed C: 0.9.</span></div>
+          <div class="field"><label for="ctSnow">Thermal factor Ct</label><input id="ctSnow" type="number" value="1.2" step="0.05"><span class="hint">Open-air structure: 1.2.</span></div>
+          <div class="field"><label for="isSnow">Importance Is</label><input id="isSnow" type="number" value="1.0" step="0.05"><span class="hint">Risk Cat I: 0.8, II: 1.0.</span></div>
+          <div class="field"><label for="slippery">Roof surface</label><select id="slippery"><option value="yes" selected>Slippery, unobstructed</option><option value="no">Not slippery / obstructed</option></select></div>
+          <div class="field"><label for="csOverride">Slope factor Cs override</label><input id="csOverride" type="number" value="0" step="0.01"><span class="hint">0 = auto per Fig. 7.4-1.</span></div>
+          <div class="field"><label for="roofLiveOverride">Roof live load Lr, psf</label><input id="roofLiveOverride" type="number" value="0" step="1"><span class="hint">0 = auto 20&middot;R1&middot;R2 (Sec. 4.8).</span></div>
+        </div>
+        <p class="hint">Ground-snow basis: balanced roof snow = Cs&middot;0.7&middot;Ce&middot;Ct&middot;Is&middot;Pg, with the Sec. 7.3.4 low-slope minimum checked. Snow and roof live load are combined as max(S, Lr), not summed. Unbalanced (across-the-ridge) snow per Sec. 7.6.1 is flagged in the report, not computed.</p>
+      </section>
+
+      <section class="group">
+        <h2>Wood Design Values + NDS Factors</h2>
+        <div class="field">
+          <label for="superMode">Member capacity basis</label>
+          <select id="superMode">
+            <option value="screen" selected>Screen with editable assumptions</option>
+            <option value="manufacturer">Manufacturer / sealed capacities entered</option>
+            <option value="ignore">Do not check superstructure</option>
+          </select>
+        </div>
+        <details open>
+          <summary>Reference design values</summary>
+          <div class="grid three" style="margin-top:10px">
+            <div class="field"><label for="woodFb">Fb bending, psi</label><input id="woodFb" type="number" value="875" step="25"></div>
+            <div class="field"><label for="woodFv">Fv shear, psi</label><input id="woodFv" type="number" value="155" step="5"></div>
+            <div class="field"><label for="woodFc">Fc compression, psi</label><input id="woodFc" type="number" value="1000" step="25"></div>
+            <div class="field"><label for="woodE">E, psi</label><input id="woodE" type="number" value="1100000" step="25000"></div>
+            <div class="field"><label for="woodEmin">Emin, psi</label><input id="woodEmin" type="number" value="0" step="10000"><span class="hint">0 = auto 0.36&middot;E.</span></div>
+            <div class="field"><label for="deflRatio">Deflection limit L/</label><input id="deflRatio" type="number" value="180" step="10"></div>
+          </div>
+        </details>
+        <details open>
+          <summary>NDS adjustment factors</summary>
+          <div class="grid three" style="margin-top:10px">
+            <div class="field"><label for="cdSnow">CD snow</label><input id="cdSnow" type="number" value="1.15" step="0.05"></div>
+            <div class="field"><label for="cdWind">CD wind</label><input id="cdWind" type="number" value="1.6" step="0.05"></div>
+            <div class="field"><label for="cmF">CM wet service</label><input id="cmF" type="number" value="1.0" step="0.05"><span class="hint">Outdoor wood often &lt; 1.</span></div>
+            <div class="field"><label for="ctF">Ct temperature</label><input id="ctF" type="number" value="1.0" step="0.05"></div>
+            <div class="field"><label for="cfF">CF size factor</label><input id="cfF" type="number" value="1.0" step="0.05"></div>
+            <div class="field"><label for="crF">Cr repetitive</label><input id="crF" type="number" value="1.0" step="0.05"><span class="hint">1.15 if qualifying.</span></div>
+            <div class="field"><label for="clF">CL beam stability</label><input id="clF" type="number" value="1.0" step="0.05"></div>
+          </div>
+          <p class="hint">Applied per NDS: Fb' = Fb&middot;CD&middot;CM&middot;Ct&middot;CF&middot;Cr&middot;CL; Fv' = Fv&middot;CD&middot;CM&middot;Ct; Fc' = Fc&middot;CD&middot;CM&middot;Ct&middot;CF&middot;CP with the column stability factor CP computed per NDS 3.7.1. CD is selected automatically per load case (snow 1.15, roof live 1.25, wind 1.6). Confirm species/grade values and CM for exterior exposure before sealing.</p>
+        </details>
+        <details open>
+          <summary>Rafters</summary>
+          <div class="grid three" style="margin-top:10px">
+            <div class="field"><label for="rafterB">Width b, in</label><input id="rafterB" type="number" value="1.5" step="0.01"></div>
+            <div class="field"><label for="rafterD">Depth d, in</label><input id="rafterD" type="number" value="3.5" step="0.01"></div>
+            <div class="field"><label for="rafterSpan">Span, ft</label><input id="rafterSpan" type="number" value="6.0" step="0.01"></div>
+            <div class="field"><label for="rafterSpacing">Spacing / tributary, in</label><input id="rafterSpacing" type="number" value="24" step="1"></div>
+            <div class="field"><label for="rafterZone">Wind zone for uplift</label><select id="rafterZone"><option value="z1">Zone 1</option><option value="z2">Zone 2</option><option value="z3" selected>Zone 3</option></select></div>
+            <div class="field"><label for="rafterCap">Manufacturer rafter cap., lb-ft</label><input id="rafterCap" type="number" value="0" step="10"><span class="hint">0 = use wood stress check.</span></div>
+          </div>
+        </details>
+        <details>
+          <summary>Perimeter / center beams</summary>
+          <div class="grid three" style="margin-top:10px">
+            <div class="field"><label for="beamB">Effective width b, in</label><input id="beamB" type="number" value="3.0" step="0.01"></div>
+            <div class="field"><label for="beamD">Effective depth d, in</label><input id="beamD" type="number" value="5.50" step="0.01"></div>
+            <div class="field"><label for="beamSpan">Max bay span, ft</label><input id="beamSpan" type="number" value="8.0" step="0.01"></div>
+            <div class="field"><label for="beamTrib">Tributary roof width, ft</label><input id="beamTrib" type="number" value="6.0" step="0.01"></div>
+            <div class="field"><label for="beamSpans">Span condition</label><select id="beamSpans"><option value="1">Simple</option><option value="2" selected>Two-span/edge</option><option value="3">Continuous 3+</option></select></div>
+            <div class="field"><label for="beamCap">Manufacturer beam cap., lb-ft</label><input id="beamCap" type="number" value="0" step="10"><span class="hint">0 = use wood stress check.</span></div>
+          </div>
+        </details>
+        <details>
+          <summary>Posts / columns</summary>
+          <div class="grid three" style="margin-top:10px">
+            <div class="field"><label for="postB">Post width b, in</label><input id="postB" type="number" value="5.5" step="0.01"></div>
+            <div class="field"><label for="postD">Post depth d, in</label><input id="postD" type="number" value="5.5" step="0.01"></div>
+            <div class="field"><label for="postHeight">Unbraced height, ft</label><input id="postHeight" type="number" value="8.0" step="0.01"></div>
+            <div class="field"><label for="postK">K factor</label><input id="postK" type="number" value="1.0" step="0.05"></div>
+            <div class="field"><label for="postMomentFactor">Moment factor</label><input id="postMomentFactor" type="number" value="0.50" step="0.05"><span class="hint">0.5 approximates frame/gusset sharing; 1.0 is cantilever.</span></div>
+            <div class="field"><label for="postAxis">Bending axis</label><select id="postAxis"><option value="weak" selected>Weak axis</option><option value="strong">Strong axis</option></select></div>
+          </div>
+          <p class="hint">Kit posts are often built-up or hollow; a solid section overstates capacity. Confirm the real section.</p>
+        </details>
+      </section>
+
+      <section class="group">
+        <h2>Panels + Kit Connections</h2>
+        <div class="grid">
+          <div class="field"><label for="panelCap">Roof panel/screw uplift cap., psf</label><input id="panelCap" type="number" value="0" step="1"></div>
+          <div class="field"><label for="panelBasis">Panel cap. basis</label><select id="panelBasis"><option value="ASD" selected>ASD</option><option value="Strength">Strength</option></select></div>
+          <div class="field"><label for="rtbCount">Roof-to-beam brackets, qty</label><input id="rtbCount" type="number" value="24" step="1"></div>
+          <div class="field"><label for="rtbCap">Roof-to-beam cap. each, lb</label><input id="rtbCap" type="number" value="0" step="10"></div>
+          <div class="field"><label for="beamPostCap">Beam/post connection cap., lb</label><input id="beamPostCap" type="number" value="0" step="10"></div>
+          <div class="field"><label for="postMountCap">Post mount-to-post cap. each, lb</label><input id="postMountCap" type="number" value="0" step="10"></div>
+          <div class="field"><label for="gussetCap">Gusset lateral cap. / post, lb</label><input id="gussetCap" type="number" value="0" step="10"></div>
+          <div class="field"><label for="connBasis">Connection cap. basis</label><select id="connBasis"><option value="ASD" selected>ASD</option><option value="Strength">Strength</option></select></div>
+        </div>
+        <p class="hint">Leave unknown proprietary capacities as 0. The report will mark them as missing instead of pretending the kit is certified.</p>
+      </section>
+
+      <section class="group">
+        <h2>Anchors + Certification Gate</h2>
+        <div class="grid">
+          <div class="field"><label for="anchorBasis">Anchor capacity basis</label><select id="anchorBasis"><option value="ASD" selected>ASD</option><option value="Strength">Strength</option></select></div>
+          <div class="field"><label for="anchorTension">Anchor tension cap., lb</label><input id="anchorTension" type="number" value="0" step="10"></div>
+          <div class="field"><label for="anchorShear">Anchor shear cap., lb</label><input id="anchorShear" type="number" value="0" step="10"></div>
+          <div class="field"><label for="slabThickness">Concrete thickness, in</label><input id="slabThickness" type="number" value="0" step="0.25"></div>
+          <div class="field"><label for="edgeDistance">Min edge distance, in</label><input id="edgeDistance" type="number" value="0" step="0.25"></div>
+          <div class="field"><label for="concreteFpc">Concrete f'c, psi</label><input id="concreteFpc" type="number" value="3000" step="100"></div>
+          <div class="field"><label for="anchorHef">Anchor embed h_ef, in</label><input id="anchorHef" type="number" value="0" step="0.25"></div>
+          <div class="field"><label for="anchorKc">Breakout k_c</label><select id="anchorKc"><option value="24" selected>24 cast-in</option><option value="17">17 post-installed</option></select></div>
+        </div>
+        <p class="hint">The concrete breakout value reported below is an UPPER-BOUND single-anchor screen (ACI 318-19 17.6.2: cracked concrete, edge factor only, A_Nc/A_Nco = 1.0, phi = 0.65). It ignores group action, multi-edge reductions, pullout, side-face blowout, pryout, and seismic. Actual capacity is lower; it does NOT replace a full ACI 318 anchor design.</p>
+        <div class="field" style="margin-top:10px">
+          <label for="superGate">Superstructure documentation</label>
+          <select id="superGate">
+            <option value="missing" selected>Manufacturer sealed capacity data not available</option>
+            <option value="ahj">AHJ accepts manufacturer superstructure package</option>
+            <option value="sealed">Sealed product calculations / test data available</option>
+          </select>
+        </div>
+        <div class="field" style="margin-top:10px">
+          <label for="snowCapacity">Manufacturer snow rating, psf</label>
+          <input id="snowCapacity" type="number" value="0" step="1">
+          <span class="hint">Leave 0 when rating is unknown. Unknown rating blocks full-kit certification.</span>
+        </div>
+      </section>
+    </aside>
+
+    <div class="results">
+      <section class="panel">
+        <div class="kpi-grid" id="kpiGrid"></div>
+      </section>
+
+      <section class="panel">
+        <div class="content">
+          <div id="decisionBox" class="decision"></div>
+          <div class="split">
+            <div>
+              <h2 class="section-title">Roof Zones</h2>
+              <div class="roof-viz" id="roofViz"></div>
+            </div>
+            <div>
+              <h2 class="section-title">Key Results</h2>
+              <div id="keyTables"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="content">
+          <h2 class="section-title">Superstructure Checks</h2>
+          <div id="superTables"></div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="content">
+          <h2 class="section-title">Lead Summary</h2>
+          <div id="leadText" class="lead-out"></div>
+        </div>
+      </section>
+
+      <section class="report print-keep" id="report"></section>
+    </div>
+  </main>
+
+  <footer class="site-footer no-print" id="disclaimer">
+    <div class="footer-inner">
+      <h3>Disclaimer</h3>
+      <p>This calculator is provided for <strong>preliminary screening and educational purposes only</strong>. It is not engineering advice, not a construction document, and not a sealed or certified design. It uses simplified, conservative screening methods and published coefficient tables that may not apply to your structure, site, or jurisdiction. Results have not been reviewed for your specific project. Building codes, adopted ASCE 7 editions, wind speeds, snow loads, and local amendments vary by jurisdiction and change over time &mdash; always confirm requirements with your local building department (AHJ).</p>
+      <p><strong>No warranty.</strong> This software is provided &quot;as is&quot;, without warranty of any kind, express or implied, including merchantability, fitness for a particular purpose, and non-infringement. In no event shall the authors be liable for any claim, damages, or other liability arising from use of this tool. By using it you accept full responsibility for verifying all results.</p>
+      <p><strong>Any real design decision &mdash; anchoring, reinforcing, or certifying a structure &mdash; requires a licensed Professional Engineer</strong> who reviews your actual site, slab, members, connections, and local code requirements.</p>
+      <!-- ===== EDIT YOUR BRANDING / CONTACT BELOW ===== -->
+      <p class="footer-brand"><strong>Oasis Engineering LLC</strong> &middot; <a href="https://www.windcalculations.com">windcalculations.com</a> &middot; Need a sealed, site-specific design or permit support? <a href="mailto:info@oasisengineering.com">info@oasisengineering.com</a> &mdash; or use the &quot;Email Results&quot; button above to send us your screening summary.</p>
+      <!-- ===== END BRANDING ===== -->
+      <p class="footer-license">Open source under the MIT License. ASCE 7 figure data referenced for engineering review; ASCE 7 is a copyrighted standard of the American Society of Civil Engineers &mdash; obtain the standard for design use.</p>
+    </div>
+  </footer>
+
+  <div class="modal-overlay" id="disclaimerModal">
+    <div class="modal-card">
+      <h2>Before you use this tool</h2>
+      <ul>
+        <li>This is a <strong>preliminary screening calculator</strong> for open-roof structures (gazebos, pergolas). It is for education and early feasibility only.</li>
+        <li>It is <strong>not engineering advice</strong> and <strong>not a sealed design</strong>. No engineer has reviewed your inputs or results.</li>
+        <li>Wind, snow, and member checks use simplified screening methods. Your jurisdiction&#39;s adopted code and site conditions govern.</li>
+        <li>Anchoring or modifying a real structure based on these numbers without review by a <strong>licensed Professional Engineer</strong> is unsafe and may be illegal.</li>
+        <li>The software is provided <strong>as is, without warranty</strong>. You accept full responsibility for any use of the results.</li>
+      </ul>
+      <button type="button" class="primary modal-accept" onclick="acceptDisclaimer()">I understand &mdash; screening &amp; education only</button>
+    </div>
+  </div>
+
+  <script>
+    "use strict";
+    // ============================== CONSTANTS ==============================
+    // Terrain constants. NOTE (verified 2026-06-08): produce Kz = 0.85 at the 15 ft
+    // minimum for Exposure C. For h < zmin, zmin governs and exact zg/alpha are
+    // immaterial. Spot-check vs the published table before reuse above 15 ft.
+    const EXPOSURE_TABLE = {
+      "ASCE7-22": {
+        coef: 2.41,
+        B: {alpha:7.5, zg:3280, zmin:30},
+        C: {alpha:9.8, zg:2460, zmin:15},
+        D: {alpha:11.5, zg:1935, zmin:7}
+      },
+      "ASCE7-16": {
+        coef: 2.01,
+        B: {alpha:7.0, zg:1200, zmin:30},
+        C: {alpha:9.5, zg:900, zmin:15},
+        D: {alpha:11.5, zg:700, zmin:7}
+      }
+    };
+    // Kd handling by edition (verified vs ASCE 7-22 Sec. 26.10.2): 7-22 removed Kd
+    // from qz (applied in the pressure equation instead); 7-16 keeps Kd inside qz.
+    // Both paths apply Kd exactly once; only the printed intermediate qh differs.
+    const CODE_REFS = {
+      "ASCE7-22": {label:"ASCE 7-22", kdInQh:false, ccFig:"Fig. 30.7-2", mwFig:"Fig. 27.3-5"},
+      "ASCE7-16": {label:"ASCE 7-16", kdInQh:true, ccFig:"Fig. 30.7-2", mwFig:"Fig. 27.3-5"}
+    };
+    // Gust effect factor for free roofs: p = qh * G * CN (Secs. 27.3.2 / 30.7).
+    const G_FREE = 0.85;
+    // ---- C&C net pressure coefficients CN, OPEN buildings, PITCHED free roofs ----
+    // ASCE 7-16/-22 Fig. 30.7-2 (identical to 7-10 Fig. 30.8-2). 0.25 <= h/L <= 1.0.
+    // Source verified 2026-06-09 against a published reproduction of the figure.
+    // Per angle and flow: [zone3, zone2, zone1] as [CN_pos, CN_neg] at A <= a^2.
+    // Area stepping per the figure: a^2 < A <= 4a^2 -> zone takes the next-lower
+    // zone's value; A > 4a^2 -> all zones take the Zone 1 value.
+    const CN_CC_ANGLES = [0, 7.5, 15, 30, 45];
+    const CN_CC = {
+      clear: {
+        "0":   [[2.4,-3.3],[1.8,-1.7],[1.2,-1.1]],
+        "7.5": [[2.2,-3.6],[1.7,-1.8],[1.1,-1.2]],
+        "15":  [[2.2,-2.2],[1.7,-1.7],[1.1,-1.1]],
+        "30":  [[2.6,-1.8],[2.0,-1.4],[1.3,-0.9]],
+        "45":  [[2.2,-1.6],[1.7,-1.2],[1.1,-0.8]]
+      },
+      obst: {
+        "0":   [[1.0,-3.6],[0.8,-1.8],[0.5,-1.2]],
+        "7.5": [[1.0,-5.1],[0.8,-2.6],[0.5,-1.7]],
+        "15":  [[1.0,-3.2],[0.8,-2.4],[0.5,-1.6]],
+        "30":  [[1.0,-2.4],[0.8,-1.8],[0.5,-1.2]],
+        "45":  [[1.0,-2.4],[0.8,-1.8],[0.5,-1.2]]
+      }
+    };
+    // ---- MWFRS net pressure coefficients, OPEN buildings, PITCHED free roofs ----
+    // ASCE 7-16/-22 Fig. 27.3-5 (identical to 7-10 Fig. 27.4-5), gamma = 0/180 deg,
+    // 0.25 <= h/L <= 1.0. [CNW, CNL] per load case and flow condition.
+    // Source verified 2026-06-09 against a published reproduction of the figure.
+    const CN_MW_ANGLES = [7.5, 15, 22.5, 30, 37.5, 45];
+    const CN_MW = {
+      "7.5":  {A:{clear:[ 1.1,-0.3], obst:[-1.6,-1.0]}, B:{clear:[ 0.2,-1.2], obst:[-0.9,-1.7]}},
+      "15":   {A:{clear:[ 1.1,-0.4], obst:[-1.2,-1.0]}, B:{clear:[ 0.1,-1.1], obst:[-0.6,-1.6]}},
+      "22.5": {A:{clear:[ 1.1, 0.1], obst:[-1.2,-1.2]}, B:{clear:[-0.1,-0.8], obst:[-0.8,-1.7]}},
+      "30":   {A:{clear:[ 1.3, 0.3], obst:[-0.7,-0.7]}, B:{clear:[-0.1,-0.9], obst:[-0.2,-1.1]}},
+      "37.5": {A:{clear:[ 1.3, 0.6], obst:[-0.6,-0.6]}, B:{clear:[-0.2,-0.6], obst:[-0.3,-0.9]}},
+      "45":   {A:{clear:[ 1.1, 0.9], obst:[-0.5,-0.5]}, B:{clear:[-0.3,-0.5], obst:[-0.3,-0.7]}}
+    };
+
+    // ============================== HELPERS ==============================
+    const hasDOM = typeof document !== "undefined";
+    const $ = id => document.getElementById(id);
+    const n = id => {
+      const x = parseFloat($(id).value);
+      return Number.isFinite(x) ? x : 0;
+    };
+    const nOpt = id => {            // returns NaN when blank -> "auto"
+      const v = String($(id).value || "").trim();
+      if(v === "") return NaN;
+      const x = parseFloat(v);
+      return Number.isFinite(x) ? x : NaN;
+    };
+    const s = id => String($(id).value || "").trim();
+    const f = (x,dp=2) => Number.isFinite(x) ? x.toFixed(dp) : "0.00";
+    const k = x => f(x/1000,2);
+    const esc = str => String(str == null ? "" : str).replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[ch]));
+
+    function bracket(angles, theta){
+      const t = Math.min(Math.max(theta, angles[0]), angles[angles.length-1]);
+      for(let i=0;i<angles.length-1;i++){
+        if(t <= angles[i+1]) return {i0:i, i1:i+1, t};
+      }
+      return {i0:angles.length-2, i1:angles.length-1, t};
+    }
+    const lin = (t,x0,x1,y0,y1) => x1 === x0 ? y0 : y0 + (y1-y0)*(t-x0)/(x1-x0);
+
+    // Interpolated C&C base triple [[pos,neg]x3] for a given slope + flow.
+    function ccBase(theta, flow){
+      const br = bracket(CN_CC_ANGLES, theta);
+      const a0 = CN_CC_ANGLES[br.i0], a1 = CN_CC_ANGLES[br.i1];
+      const t0 = CN_CC[flow][String(a0)], t1 = CN_CC[flow][String(a1)];
+      return [0,1,2].map(z => [
+        lin(br.t, a0, a1, t0[z][0], t1[z][0]),
+        lin(br.t, a0, a1, t0[z][1], t1[z][1])
+      ]);
+    }
+    // CN [pos, neg] for zoneIdx (0=Z3 corner, 1=Z2 edge, 2=Z1 interior),
+    // with area stepping and optional clear/obstructed envelope.
+    function ccZoneCN(theta, flow, zoneIdx, A, a){
+      const bin = A <= a*a ? 0 : (A <= 4*a*a ? 1 : 2);
+      const idx = Math.max(zoneIdx, bin);
+      if(flow === "envelope"){
+        const c = ccBase(theta, "clear")[idx];
+        const o = ccBase(theta, "obst")[idx];
+        return [Math.max(c[0], o[0]), Math.min(c[1], o[1])];
+      }
+      return ccBase(theta, flow)[idx];
+    }
+    // MWFRS load cases for the selected flow condition (or envelope of both).
+    function mwfrsCases(theta, flow){
+      const br = bracket(CN_MW_ANGLES, theta);
+      const a0 = CN_MW_ANGLES[br.i0], a1 = CN_MW_ANGLES[br.i1];
+      const flows = flow === "envelope" ? ["clear","obst"] : [flow];
+      const out = [];
+      ["A","B"].forEach(lc => {
+        flows.forEach(fl => {
+          const r0 = CN_MW[String(a0)][lc][fl], r1 = CN_MW[String(a1)][lc][fl];
+          const cnw = lin(br.t, a0, a1, r0[0], r1[0]);
+          const cnl = lin(br.t, a0, a1, r0[1], r1[1]);
+          out.push({label:`Case ${lc}, ${fl === "obst" ? "obstructed" : "clear"}`, cnw, cnl, avg:(cnw+cnl)/2});
+        });
+      });
+      return out;
+    }
+    function getExposure(codeEd, exp){
+      const table = EXPOSURE_TABLE[codeEd] || EXPOSURE_TABLE["ASCE7-22"];
+      return Object.assign({coef:table.coef}, table[exp] || table.C);
+    }
+    function Kz(z, exp, codeEd){
+      const e = getExposure(codeEd, exp);
+      return e.coef * Math.pow(Math.max(z, e.zmin) / e.zg, 2 / e.alpha);
+    }
+    function zoneWidth(Wmin, h){
+      let a = Math.min(0.1 * Wmin, 0.4 * h);
+      a = Math.max(a, 0.04 * Wmin, 3);
+      return a;
+    }
+    // Snow slope factor Cs per ASCE 7-16 Fig. 7.4-1 (linearized).
+    function csFactor(theta, ct, slippery){
+      let t0;
+      if(slippery){ t0 = ct >= 1.2 ? 15 : (ct >= 1.1 ? 10 : 5); }
+      else { t0 = ct >= 1.2 ? 45 : (ct >= 1.1 ? 37.5 : 30); }
+      if(theta <= t0) return 1;
+      if(theta >= 70) return 0;
+      return 1 - (theta - t0) / (70 - t0);
+    }
+    // Roof live load Lr = 20*R1*R2 per ASCE 7 Sec. 4.8 (psf).
+    function roofLiveLoad(thetaDeg, At){
+      const F = 12 * Math.tan(thetaDeg * Math.PI / 180);   // rise per foot
+      const R2 = F <= 4 ? 1 : (F < 12 ? 1.2 - 0.05 * F : 0.6);
+      const R1 = At <= 200 ? 1 : (At < 600 ? 1.2 - 0.001 * At : 0.6);
+      return Math.max(20 * R1 * R2, 12);
+    }
+    function sectionRect(b, d){
+      const A = b * d;
+      const Istrong = b * Math.pow(d, 3) / 12;
+      const Iweak = d * Math.pow(b, 3) / 12;
+      return {
+        A, I:Istrong, Istrong, Iweak,
+        Sstrong:b * d * d / 6,
+        Sweak:d * b * b / 6,
+        rmin: A > 0 ? Math.sqrt(Math.min(Istrong, Iweak) / A) : 0
+      };
+    }
+    function beamCoefs(spans){
+      const sN = Math.max(1, Math.round(spans || 1));
+      if(sN >= 3) return {m:0.10, v:0.60, defl:1/154, label:"continuous 3+"};
+      if(sN === 2) return {m:0.125, v:0.625, defl:1/185, label:"two-span/edge"};
+      return {m:0.125, v:0.50, defl:5/384, label:"simple"};
+    }
+    function ratioStatus(ratio){
+      if(!Number.isFinite(ratio)) return "missing";
+      return ratio <= 1 ? "pass" : "fail";
+    }
+    function capCheck(demand, cap, demandBasis, capBasis){
+      if(!(cap > 0)) return {status:"missing", ratio:0, demand, cap, demandAtCapBasis:demand};
+      const demandAtCapBasis = demandBasis === capBasis ? demand : (capBasis === "ASD" ? 0.6 * demand : demand / 0.6);
+      return {status:demandAtCapBasis <= cap ? "pass" : "fail", ratio:demandAtCapBasis / cap, demand, cap, demandAtCapBasis};
+    }
+    // NDS column stability factor CP (NDS 3.7.1), sawn lumber c = 0.8.
+    function columnCP(FcStar, EminAdj, le_over_d){
+      if(!(FcStar > 0) || !(EminAdj > 0) || !(le_over_d > 0)) return {CP:1, FcE:Infinity};
+      const FcE = 0.822 * EminAdj / (le_over_d * le_over_d);
+      const r = FcE / FcStar, c = 0.8;
+      const u = (1 + r) / (2 * c);
+      const CP = u - Math.sqrt(Math.max(u * u - r / c, 0));
+      return {CP:Math.min(CP, 1), FcE};
+    }
+
+    // ============================== MEMBER CHECK ==============================
+    // ASD load cases (IBC/ASCE 7 Sec. 2.4), CD per NDS Table 2.3.2:
+    //   D + S            (CD = cdSnow)
+    //   D + Lr           (CD = 1.25)
+    //   D + 0.6W(down)   (CD = cdWind)
+    //   D + 0.75(0.6W down) + 0.75 S   (CD = cdWind)
+    //   0.6W(up) - 0.6D  (CD = cdWind)
+    // Strength and deflection are reported as SEPARATE ratios/verdicts.
+    function flexMemberCheck(label, b, depth, spanFt, tribFt, spans, d, env, manufacturerMomentCap){
+      const sec = sectionRect(b, depth);
+      const coef = beamCoefs(spans);
+      const L = Math.max(spanFt, 0);
+      const Lin = L * 12;
+      const fact = d.cmF * d.ctF;                       // CM*Ct (common)
+      const fbOther = fact * d.cfF * d.crF * d.clF;     // for Fb
+      const fvOther = fact;                             // for Fv
+      const pDown = env.pDown;                          // psf, wind downward (incl. G, min press.)
+      const pUp = env.pUp;                              // psf, wind uplift magnitude
+      const cases = [
+        {name:"D + S",              w:(env.Dpsf + env.S) * tribFt,                          CD:d.cdSnow, dir:"down"},
+        {name:"D + Lr",             w:(env.Dpsf + env.Lr) * tribFt,                         CD:1.25,     dir:"down"},
+        {name:"D + 0.6W down",      w:(env.Dpsf + 0.6 * pDown) * tribFt,                    CD:d.cdWind, dir:"down"},
+        {name:"D + 0.45W + 0.75S",  w:(env.Dpsf + 0.75 * 0.6 * pDown + 0.75 * env.S) * tribFt, CD:d.cdWind, dir:"down"},
+        {name:"0.6W up - 0.6D",     w:Math.max((0.6 * pUp - 0.6 * env.Dpsf), 0) * tribFt,   CD:d.cdWind, dir:"up"}
+      ];
+      let gov = null, govDown = null, govUp = null;
+      cases.forEach(c => {
+        const M = coef.m * c.w * L * L;          // lb-ft
+        const V = coef.v * c.w * L;              // lb
+        const fb = sec.Sstrong > 0 ? M * 12 / sec.Sstrong : Infinity;
+        const fv = sec.A > 0 ? 1.5 * V / sec.A : Infinity;
+        const FbAdj = d.woodFb > 0 ? d.woodFb * c.CD * fbOther : 0;
+        const FvAdj = d.woodFv > 0 ? d.woodFv * c.CD * fvOther : 0;
+        const rb = FbAdj > 0 ? fb / FbAdj : Infinity;
+        const rv = FvAdj > 0 ? fv / FvAdj : Infinity;
+        const r = Math.max(rb, rv);
+        const rec = {name:c.name, w:c.w, M, V, fb, fv, rb, rv, r, dir:c.dir};
+        if(!gov || r > gov.r) gov = rec;
+        if(c.dir === "down" && (!govDown || c.w > govDown.w)) govDown = rec;
+        if(c.dir === "up" && (!govUp || c.w > govUp.w)) govUp = rec;
+      });
+      // Deflection under governing downward service load (screening; limit L/x).
+      const EAdj = d.woodE * fact;
+      const wIn = (govDown ? govDown.w : 0) / 12;
+      const defl = EAdj > 0 && sec.I > 0 ? coef.defl * wIn * Math.pow(Lin, 4) / (EAdj * sec.I) : Infinity;
+      const deflAllow = d.deflRatio > 0 ? Lin / d.deflRatio : Infinity;
+      const deflRatio = deflAllow > 0 ? defl / deflAllow : Infinity;
+      const cap = manufacturerMomentCap > 0 ? capCheck(gov.M, manufacturerMomentCap, "ASD", "ASD") : null;
+      const strengthRatio = cap ? cap.ratio : gov.r;
+      const strengthStatus = cap ? cap.status : ratioStatus(gov.r);
+      const deflStatus = ratioStatus(deflRatio);
+      return {label, b, depth, spanFt:L, tribFt, spans:coef.label, sec,
+        gov, govDown, govUp, cases, defl, deflAllow, deflRatio,
+        strengthRatio, strengthStatus, deflStatus, cap,
+        status:strengthStatus};
+    }
+
+    function computeSuperstructure(d, r){
+      if(d.superMode === "ignore"){
+        return {status:"ignored", deflStatus:"ignored", summary:"Superstructure check disabled.", members:[], connections:[]};
+      }
+      const env = {
+        Dpsf:d.Dpsf, S:r.snowBalanced, Lr:r.lrUsed,
+        pDown:0, pUp:0
+      };
+      const zoneUp = {z1:Math.abs(r.pz1s), z2:Math.abs(r.pz2s), z3:Math.abs(r.pz3s)};
+      const zoneDown = {z1:r.pz1p, z2:r.pz2p, z3:r.pz3p};
+      const rafterEnv = Object.assign({}, env, {pUp:zoneUp[d.rafterZone] || zoneUp.z3, pDown:zoneDown[d.rafterZone] || zoneDown.z3});
+      const beamEnv = Object.assign({}, env, {pUp:zoneUp.z2, pDown:zoneDown.z2});
+      const rafter = flexMemberCheck("Typical rafter", d.rafterB, d.rafterD, d.rafterSpan, d.rafterSpacing/12, 1, d, rafterEnv, d.rafterCap);
+      const beam = flexMemberCheck("Perimeter/center beam", d.beamB, d.beamD, d.beamSpan, d.beamTrib, d.beamSpans, d, beamEnv, d.beamCap);
+
+      // ---- Post: axial + bending with NDS 3.7.1 CP and 3.9.2 interaction ----
+      const postSec = sectionRect(d.postB, d.postD);
+      const Spost = d.postAxis === "strong" ? postSec.Sstrong : postSec.Sweak;
+      const Pcomp = r.postGravity;                        // D + max(S, Lr) per post
+      const VpostASD = 0.6 * r.lateral / Math.max(d.nPosts, 1);
+      const Mpost = VpostASD * d.postHeight * 12 * d.postMomentFactor;   // lb-in
+      const fc = postSec.A > 0 ? Pcomp / postSec.A : Infinity;
+      const fbPost = Spost > 0 ? Mpost / Spost : Infinity;
+      const le = d.postK * d.postHeight * 12;
+      const dWeak = Math.min(d.postB, d.postD);
+      const dBend = d.postAxis === "strong" ? d.postD : d.postB;
+      const ldAxial = dWeak > 0 ? le / dWeak : Infinity;   // worst slenderness
+      const ldBend  = dBend > 0 ? le / dBend : Infinity;   // bending-axis slenderness
+      const fact = d.cmF * d.ctF;
+      const EminAdj = r.EminUsed * fact;
+      // Gravity on post: snow case governs the axial side for this screen (CD snow);
+      // wind contributes the bending side (CD wind). Conservative mixed-case screen.
+      const FcStar = d.woodFc > 0 ? d.woodFc * d.cdSnow * fact * d.cfF : 0;
+      const cp = columnCP(FcStar, EminAdj, ldAxial);
+      const FcAdj = FcStar * cp.CP;
+      const FbAdjPost = d.woodFb > 0 ? d.woodFb * d.cdWind * fact * d.cfF * d.clF : 0;
+      const FcEbend = EminAdj > 0 && ldBend > 0 ? 0.822 * EminAdj / (ldBend * ldBend) : Infinity;
+      // NDS 3.9.2 bending + axial compression interaction:
+      const term1 = FcAdj > 0 ? Math.pow(fc / FcAdj, 2) : Infinity;
+      const bendAmp = FcEbend > 0 ? Math.max(1 - fc / FcEbend, 0.05) : 1;
+      const term2 = FbAdjPost > 0 ? (fbPost / (FbAdjPost * bendAmp)) : Infinity;
+      const postRatio = term1 + term2;
+      const post = {label:"Post / column", b:d.postB, depth:d.postD, height:d.postHeight,
+        Pcomp, VpostASD, Mpost, fc, fb:fbPost, KLr:ldAxial, CP:cp.CP, FcE:cp.FcE, FcAdj,
+        ratio:postRatio, strengthRatio:postRatio, status:ratioStatus(postRatio),
+        strengthStatus:ratioStatus(postRatio), deflStatus:"pass", sec:postSec};
+
+      // ---- Panels + connections ----
+      const panelDemandStrength = Math.max(Math.abs(r.pz1s), Math.abs(r.pz2s), Math.abs(r.pz3s));
+      const panel = capCheck(panelDemandStrength, d.panelCap, "Strength", d.panelBasis);
+      const rtb = capCheck(r.grossUsed / Math.max(d.rtbCount, 1), d.rtbCap, "Strength", d.connBasis);
+      const beamPostDemandASD = Math.max(beam.govDown ? beam.govDown.V : 0, beam.govUp ? beam.govUp.V : 0);
+      const beamPost = capCheck(beamPostDemandASD, d.beamPostCap, "ASD", d.connBasis);
+      const postMount = capCheck(r.tensionStrength, d.postMountCap, "Strength", d.connBasis);
+      const gusset = capCheck(r.lateral / Math.max(d.nPosts, 1), d.gussetCap, "Strength", d.connBasis);
+      const connections = [
+        {label:"Roof panel/screw attachment", demand:panelDemandStrength, units:"psf", basis:"Strength", check:panel},
+        {label:"Roof-to-beam brackets", demand:r.grossUsed / Math.max(d.rtbCount, 1), units:"lb/bracket", basis:"Strength", check:rtb},
+        {label:"Beam-to-post/gusset vertical path", demand:beamPostDemandASD, units:"lb/connection", basis:"ASD", check:beamPost},
+        {label:"Post mount-to-post uplift path", demand:r.tensionStrength, units:"lb/mount", basis:"Strength", check:postMount},
+        {label:"Gusset/frame lateral path", demand:r.lateral / Math.max(d.nPosts, 1), units:"lb/post", basis:"Strength", check:gusset}
+      ];
+      const members = [rafter, beam, post];
+      const allStrength = members.map(x => x.strengthStatus).concat(connections.map(x => x.check.status));
+      const status = allStrength.includes("fail") ? "fail" : allStrength.includes("missing") ? "missing" : "pass";
+      const deflStatuses = members.map(x => x.deflStatus);
+      const deflStatus = deflStatuses.includes("fail") ? "fail" : "pass";
+      const summary = status === "pass"
+        ? (deflStatus === "fail"
+            ? "Strength checks pass; a serviceability (deflection) limit is exceeded."
+            : "All entered member and connection checks pass for the screening assumptions.")
+        : status === "fail"
+          ? "One or more member or connection STRENGTH checks exceed capacity."
+          : "Member stresses can be screened, but one or more proprietary panel/connection capacities are missing.";
+      return {status, deflStatus, summary, members, connections};
+    }
+
+    // ============================== READ ==============================
+    function read(){
+      const d = {
+        leadName:s("leadName"), leadEmail:s("leadEmail"), leadPhone:s("leadPhone"), jurisdiction:s("jurisdiction"),
+        siteAddress:s("siteAddress"), leadNotes:s("leadNotes"), product:s("product"),
+        roofType:s("roofType"), theta:n("slopeDeg"), L:n("roofLength"), W:n("roofWidth"), h:n("meanRoofHeight"),
+        D:n("deadLoadTotal"), postsLong:Math.max(1,Math.round(n("postsLong"))), postsWide:Math.max(1,Math.round(n("postsWide"))),
+        anchorsPerPost:Math.max(1,Math.round(n("anchorsPerPost"))), postLineCount:Math.max(1,Math.round(n("postLineCount"))),
+        baseWidth:n("baseWidth"), baseLength:n("baseLength"),
+        codeEd:s("codeEd"), V:n("windSpeed"), exp:s("exposure"), Aeff:n("effectiveArea"), Kzt:n("Kzt"), Ke:n("Ke"), Kd:n("Kd"),
+        flow:s("flowCond"), globalCN:n("globalCN"), globalMethod:s("globalMethod"),
+        lateralCoeff:n("lateralCoeff"), lateralHeight:n("lateralHeight"), minPressure:n("minPressure"),
+        snowBasis:s("snowBasis"), snow:n("snowLoad"), pg:n("pg"), ce:n("ceSnow"), ctS:n("ctSnow"), isS:n("isSnow"),
+        slippery:s("slippery") === "yes", csOverride:n("csOverride"), roofLiveOverride:n("roofLiveOverride"),
+        superMode:s("superMode"), woodFb:n("woodFb"), woodFv:n("woodFv"), woodFc:n("woodFc"), woodE:n("woodE"), woodEmin:n("woodEmin"), deflRatio:n("deflRatio"),
+        cdSnow:(n("cdSnow")>0?n("cdSnow"):1), cdWind:(n("cdWind")>0?n("cdWind"):1),
+        cmF:(n("cmF")>0?n("cmF"):1), ctF:(n("ctF")>0?n("ctF"):1), cfF:(n("cfF")>0?n("cfF"):1), crF:(n("crF")>0?n("crF"):1), clF:(n("clF")>0?n("clF"):1),
+        rafterB:n("rafterB"), rafterD:n("rafterD"), rafterSpan:n("rafterSpan"), rafterSpacing:n("rafterSpacing"), rafterZone:s("rafterZone"), rafterCap:n("rafterCap"),
+        beamB:n("beamB"), beamD:n("beamD"), beamSpan:n("beamSpan"), beamTrib:n("beamTrib"), beamSpans:n("beamSpans"), beamCap:n("beamCap"),
+        postB:n("postB"), postD:n("postD"), postHeight:n("postHeight"), postK:n("postK"), postMomentFactor:n("postMomentFactor"), postAxis:s("postAxis"),
+        panelCap:n("panelCap"), panelBasis:s("panelBasis"), rtbCount:n("rtbCount"), rtbCap:n("rtbCap"), beamPostCap:n("beamPostCap"), postMountCap:n("postMountCap"), gussetCap:n("gussetCap"), connBasis:s("connBasis"),
+        anchorBasis:s("anchorBasis"), anchorT:n("anchorTension"), anchorV:n("anchorShear"),
+        slab:n("slabThickness"), edge:n("edgeDistance"), fpc:n("concreteFpc"), hef:n("anchorHef"), kc:n("anchorKc"), superGate:s("superGate"), snowCap:n("snowCapacity"),
+        ovr:{z3n:nOpt("z3n"), z2n:nOpt("z2n"), z1n:nOpt("z1n"), z3p:nOpt("z3p"), z2p:nOpt("z2p"), z1p:nOpt("z1p")}
+      };
+      d.area = d.L * d.W;
+      d.nPosts = d.postsLong * d.postsWide;
+      d.nAnchors = d.nPosts * d.anchorsPerPost;
+      d.Dpsf = d.area > 0 ? d.D / d.area : 0;
+      return d;
+    }
+
+    // ============================== COMPUTE ==============================
+    function compute(d){
+      const code = CODE_REFS[d.codeEd] || CODE_REFS["ASCE7-22"];
+      const Kh = Kz(d.h, d.exp, d.codeEd);
+      const qhBase = 0.00256 * Kh * d.Kzt * d.Ke * d.V * d.V;
+      const qhPrinted = code.kdInQh ? qhBase * d.Kd : qhBase;
+      const kdFactor = code.kdInQh ? 1 : d.Kd;
+      const qDesign = qhPrinted * kdFactor;                 // strength-level, after Kd
+      const qG = qDesign * G_FREE;                          // q*G for free-roof CN
+
+      // h/L applicability for the free-roof figures (0.25 <= h/L <= 1.0)
+      const hOverL = d.L > 0 ? d.h / d.L : 0;
+      const hlOK = hOverL >= 0.25 && hOverL <= 1.0;
+
+      // ---- Zone geometry ----
+      const aRaw = zoneWidth(Math.min(d.W, d.L), d.h);
+      const a = Math.min(aRaw, d.W/2, d.L/2);
+
+      // ---- C&C zone coefficients (auto from Fig. 30.7-2 or engineer override) ----
+      const auto3 = ccZoneCN(d.theta, d.flow, 0, d.Aeff, a);
+      const auto2 = ccZoneCN(d.theta, d.flow, 1, d.Aeff, a);
+      const auto1 = ccZoneCN(d.theta, d.flow, 2, d.Aeff, a);
+      const cn3 = [Number.isFinite(d.ovr.z3p) ? d.ovr.z3p : auto3[0], Number.isFinite(d.ovr.z3n) ? d.ovr.z3n : auto3[1]];
+      const cn2 = [Number.isFinite(d.ovr.z2p) ? d.ovr.z2p : auto2[0], Number.isFinite(d.ovr.z2n) ? d.ovr.z2n : auto2[1]];
+      const cn1 = [Number.isFinite(d.ovr.z1p) ? d.ovr.z1p : auto1[0], Number.isFinite(d.ovr.z1n) ? d.ovr.z1n : auto1[1]];
+      const anyOverride = Object.values(d.ovr).some(Number.isFinite);
+      // Net pressures, strength level: p = q*G*CN, with Sec. 30.2.2 +/-16 psf minimum.
+      const pz1s = -Math.max(Math.abs(qG * cn1[1]), d.minPressure);
+      const pz2s = -Math.max(Math.abs(qG * cn2[1]), d.minPressure);
+      const pz3s = -Math.max(Math.abs(qG * cn3[1]), d.minPressure);
+      const pz1p = Math.max(qG * Math.max(cn1[0],0), d.minPressure);
+      const pz2p = Math.max(qG * Math.max(cn2[0],0), d.minPressure);
+      const pz3p = Math.max(qG * Math.max(cn3[0],0), d.minPressure);
+
+      // ---- Plan-zone areas (for the weighted screen) ----
+      const fieldArea = Math.max((d.L - 2*a) * (d.W - 2*a), 0);
+      const cornerArea = Math.max(4 * a * a, 0);
+      const perimeterAll = Math.max(d.area - fieldArea, 0);
+      const edgeArea = Math.max(perimeterAll - cornerArea, 0);
+      const weightedPressure = d.area > 0 ? (Math.abs(pz1s)*fieldArea + Math.abs(pz2s)*edgeArea + Math.abs(pz3s)*cornerArea) / d.area : 0;
+
+      // ---- Global uplift: MWFRS CN method (Fig. 27.3-5), legacy Cn, or weighted ----
+      const mwCases = mwfrsCases(d.theta, d.flow);
+      let worstUp = null, worstDown = null;
+      mwCases.forEach(c => {
+        if(!worstUp || c.avg < worstUp.avg) worstUp = c;
+        if(!worstDown || c.avg > worstDown.avg) worstDown = c;
+      });
+      const grossByMW = qG * Math.abs(Math.min(worstUp ? worstUp.avg : 0, 0)) * d.area;
+      const mwDownPsf = qG * Math.max(worstDown ? worstDown.avg : 0, 0);
+      const grossByCN = qDesign * d.globalCN * d.area;     // legacy screen (no G; intentional)
+      const grossByWeighted = weightedPressure * d.area;
+      const grossUsed = d.globalMethod === "weighted" ? grossByWeighted
+                      : d.globalMethod === "cn" ? grossByCN : grossByMW;
+      const grossMethod = d.globalMethod === "weighted" ? "area-weighted C&C pressure"
+                        : d.globalMethod === "cn" ? "legacy global Cn coefficient"
+                        : `MWFRS C_N (${worstUp ? worstUp.label : "n/a"})`;
+
+      // ---- Anchorage demands (strength: W - 0.9D; ASD: 0.6W - 0.6D) ----
+      const directStrength = Math.max(grossUsed - 0.9 * d.D, 0) / Math.max(d.nAnchors,1);
+      const directASD = Math.max(0.6 * grossUsed - 0.6 * d.D, 0) / Math.max(d.nAnchors,1);
+      const lateral = qDesign * d.lateralCoeff * d.area;   // drag screen (strength)
+      const otLine = d.baseWidth > 0 ? lateral * d.lateralHeight / d.baseWidth : 0;
+      const otAnchorStrength = otLine / Math.max(d.postLineCount * d.anchorsPerPost, 1);
+      const otAnchorASD = 0.6 * otAnchorStrength;
+      const tensionStrength = directStrength + otAnchorStrength;
+      const tensionASD = directASD + otAnchorASD;
+      const shearStrength = lateral / Math.max(d.nAnchors,1);
+      const shearASD = 0.6 * shearStrength;
+
+      // ---- Snow (Ch. 7) ----
+      let pf = 0, cs = 1, ps = 0, snowMin = 0, snowBalanced = d.snow, snowBasisText = "AHJ roof snow used directly";
+      if(d.snowBasis === "ground"){
+        pf = 0.7 * d.ce * d.ctS * d.isS * d.pg;
+        cs = d.csOverride > 0 ? d.csOverride : csFactor(d.theta, d.ctS, d.slippery);
+        ps = pf * cs;
+        // Sec. 7.3.4 low-slope minimum: monoslope < 15 deg; hip/gable below
+        // max(2.38 deg, 70/W + 0.5) with W = eave-to-ridge distance (ft).
+        const Wer = Math.max(d.W / 2, 1);
+        const minSlope = d.roofType === "lowslope" ? 15 : Math.max(2.38, 70 / Wer + 0.5);
+        snowMin = d.theta < minSlope ? (d.pg <= 20 ? d.isS * d.pg : 20 * d.isS) : 0;
+        snowBalanced = Math.max(ps, snowMin);
+        snowBasisText = `Pg ${f(d.pg,0)} psf -> Pf ${f(pf,1)} psf -> Ps ${f(ps,1)} psf (Cs ${f(cs,2)})${snowMin > 0 ? `, min ${f(snowMin,1)} psf` : ""}`;
+      }
+      // Unbalanced snow flag (Sec. 7.6.1) for slopes between ~2.38 and 30.2 deg.
+      const unbalancedFlag = d.snowBasis === "ground" && d.theta >= 2.38 && d.theta <= 30.2;
+
+      // ---- Roof live load (Sec. 4.8): combined as max(S, Lr) ----
+      const lrAuto = roofLiveLoad(d.theta, 200);  // R1 = 1 for small tributary areas
+      const lrUsed = d.roofLiveOverride > 0 ? d.roofLiveOverride : lrAuto;
+      const snowTotal = snowBalanced * d.area;
+      const liveTotal = lrUsed * d.area;
+      const gravityGoverning = Math.max(snowTotal, liveTotal);
+      const gravityGovLabel = snowTotal >= liveTotal ? "snow" : "roof live";
+      const gravityTotal = d.D + gravityGoverning;
+      const postGravity = gravityTotal / Math.max(d.nPosts,1);
+
+      // ---- Wood stiffness ----
+      const EminUsed = d.woodEmin > 0 ? d.woodEmin : 0.36 * d.woodE;
+
+      // ---- Anchor check ----
+      const capT = d.anchorT, capV = d.anchorV;
+      const demandT = d.anchorBasis === "Strength" ? tensionStrength : tensionASD;
+      const demandV = d.anchorBasis === "Strength" ? shearStrength : shearASD;
+      let anchorStatus = "missing", anchorText = "Anchor capacity not entered.", anchorInteraction = 0;
+      if(capT > 0 && capV > 0){
+        anchorInteraction = demandT / capT + demandV / capV;
+        if(anchorInteraction <= 1){ anchorStatus = "pass"; anchorText = "Trial anchor capacities exceed screened demand."; }
+        else { anchorStatus = "fail"; anchorText = "Trial anchor capacities do not meet screened demand."; }
+      }
+      // Informational UPPER-BOUND single-anchor concrete breakout (ACI 318-19 Ch.17).
+      let concretePhiNcb = 0, concreteStatus = "missing", concreteText = "Embedment h_ef not entered.";
+      if(d.hef > 0 && d.fpc > 0){
+        const kc = d.kc > 0 ? d.kc : 24;
+        const Nb = kc * 1.0 * Math.sqrt(d.fpc) * Math.pow(d.hef, 1.5);
+        const psiEd = d.edge <= 0 ? 1.0 : (d.edge >= 1.5 * d.hef ? 1.0 : 0.7 + 0.3 * d.edge / (1.5 * d.hef));
+        concretePhiNcb = 0.65 * psiEd * 1.0 * Nb;
+        concreteStatus = concretePhiNcb >= tensionStrength ? "pass" : "fail";
+        concreteText = `phi*Ncb upper-bound ${Math.round(concretePhiNcb)} lb vs ${Math.round(tensionStrength)} lb strength demand/anchor`;
+      }
+      let snowStatus = "missing";
+      if(d.snowCap > 0) snowStatus = d.snowCap >= snowBalanced ? "pass" : "fail";
+      let foundationKnown = d.slab >= 4 && d.edge > 0 && concreteStatus !== "fail";
+
+      const rPartial = {pz1s, pz2s, pz3s, pz1p, pz2p, pz3p, grossUsed, lateral, postGravity, tensionStrength, snowBalanced, lrUsed, EminUsed};
+      const superstructure = computeSuperstructure(d, rPartial);
+
+      // ---- Decision ----
+      let decisionClass = "warn";
+      let decisionTitle = "Conditional proposal recommended";
+      let decisionText = "Offer a limited anchorage/foundation proposal first. Full gazebo certification remains blocked until the AHJ accepts the manufacturer package or product-specific sealed capacity data is provided.";
+      if(d.superGate !== "missing" && snowStatus !== "fail" && anchorStatus === "pass" && foundationKnown && (superstructure.status === "pass" || superstructure.status === "ignored")){
+        decisionClass = "pass";
+        decisionTitle = "Proceed with defined engineering scope";
+        decisionText = d.superGate === "ahj" ? "AHJ superstructure acceptance is selected, so a sealed anchorage/foundation package is a reasonable proposal scope." : "Entered superstructure capacities and trial anchorage pass the screen. Proceed to final design verification.";
+      }
+      if(anchorStatus === "fail" || snowStatus === "fail" || superstructure.status === "fail"){
+        decisionClass = "fail";
+        decisionTitle = "Do not propose as-is";
+        decisionText = "A screened anchor, snow, member, or connection check fails. Proposal should include redesign/reinforcement or request additional manufacturer data before committing to a sealed deliverable.";
+      }
+      if(d.superGate === "missing" && decisionClass !== "fail"){
+        decisionClass = anchorStatus === "fail" ? "fail" : "warn";
+      }
+      if(superstructure.status === "missing" && decisionClass !== "fail"){
+        decisionClass = "warn";
+        decisionTitle = "Conditional proposal recommended";
+        decisionText = "The load path can be screened, but proprietary panel/bracket/post-mount capacities are missing. Offer a proposal only with clear manufacturer-data or expanded-review conditions.";
+      }
+
+      return {
+        code, G:G_FREE, Kh, qhBase, qhPrinted, kdFactor, qDesign, qG, hOverL, hlOK,
+        cn1, cn2, cn3, anyOverride,
+        pz1s, pz2s, pz3s, pz1p, pz2p, pz3p, pz1a:0.6*pz1s, pz2a:0.6*pz2s, pz3a:0.6*pz3s,
+        a, fieldArea, edgeArea, cornerArea, weightedPressure,
+        mwCases, worstUp, worstDown, mwDownPsf, grossByMW, grossByCN, grossByWeighted, grossUsed, grossMethod,
+        directStrength, directASD, lateral, otLine, otAnchorStrength, otAnchorASD, tensionStrength, tensionASD,
+        shearStrength, shearASD,
+        pf, cs, ps, snowMin, snowBalanced, snowBasisText, unbalancedFlag,
+        lrAuto, lrUsed, snowTotal, liveTotal, gravityGoverning, gravityGovLabel, gravityTotal, postGravity, EminUsed,
+        demandT, demandV, anchorStatus, anchorText, anchorInteraction, snowStatus, foundationKnown, superstructure,
+        concretePhiNcb, concreteStatus, concreteText,
+        decisionClass, decisionTitle, decisionText
+      };
+    }
+
+    // ============================== RENDER ==============================
+    function statusClass(status){
+      if(status === "pass") return "status-pass";
+      if(status === "fail") return "status-fail";
+      if(status === "missing") return "status-warn";
+      return "status-info";
+    }
+    function pill(status, text){
+      const cls = status === "pass" ? "pass" : status === "fail" ? "fail" : "warn";
+      return `<span class="pill ${cls}">${esc(text)}</span>`;
+    }
+    function statusPill(status){
+      if(status === "pass") return pill("pass","PASS");
+      if(status === "fail") return pill("fail","FAIL");
+      if(status === "ignored") return pill("warn","OFF");
+      return pill("warn","MISSING");
+    }
+    function roofSVG(d, r){
+      const W = 520, H = 310, pad = 42;
+      const sc = Math.min((W - 2*pad)/Math.max(d.L,1), (H - 2*pad)/Math.max(d.W,1));
+      const lw = d.L * sc, sw = d.W * sc;
+      const x = (W-lw)/2, y = (H-sw)/2;
+      const a = Math.min(r.a * sc, lw/2, sw/2);
+      const cx = x + lw/2, cy = y + sw/2;
+      let roofLines = "";
+      if(d.roofType === "hip"){
+        roofLines = `
+          <line x1="${x}" y1="${y}" x2="${cx}" y2="${cy}" stroke="#46566a" stroke-width="1.5"/>
+          <line x1="${x+lw}" y1="${y}" x2="${cx}" y2="${cy}" stroke="#46566a" stroke-width="1.5"/>
+          <line x1="${x}" y1="${y+sw}" x2="${cx}" y2="${cy}" stroke="#46566a" stroke-width="1.5"/>
+          <line x1="${x+lw}" y1="${y+sw}" x2="${cx}" y2="${cy}" stroke="#46566a" stroke-width="1.5"/>`;
+      }else if(d.roofType === "gable"){
+        roofLines = `<line x1="${cx}" y1="${y}" x2="${cx}" y2="${y+sw}" stroke="#46566a" stroke-width="1.5"/>`;
+      }
+      return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="100%" role="img" aria-label="Roof pressure zone diagram">
+        <rect x="0" y="0" width="${W}" height="${H}" fill="#fff"/>
+        <rect x="${x}" y="${y}" width="${lw}" height="${sw}" fill="#dcecf4" stroke="#13273f" stroke-width="2"/>
+        <rect x="${x}" y="${y}" width="${lw}" height="${sw}" fill="none" stroke="#2563a8" stroke-width="${Math.max(a*2,1)}" opacity="0.26"/>
+        <rect x="${x}" y="${y}" width="${a}" height="${a}" fill="#f4b2a5" opacity="0.85"/>
+        <rect x="${x+lw-a}" y="${y}" width="${a}" height="${a}" fill="#f4b2a5" opacity="0.85"/>
+        <rect x="${x}" y="${y+sw-a}" width="${a}" height="${a}" fill="#f4b2a5" opacity="0.85"/>
+        <rect x="${x+lw-a}" y="${y+sw-a}" width="${a}" height="${a}" fill="#f4b2a5" opacity="0.85"/>
+        ${roofLines}
+        <text x="${cx}" y="${cy+4}" font-size="12" text-anchor="middle" fill="#101826">Zone 1</text>
+        <text x="${x+lw-8}" y="${cy+4}" font-size="11" text-anchor="end" fill="#2563a8">Zone 2</text>
+        <text x="${x+a/2}" y="${y+a/2+4}" font-size="11" text-anchor="middle" fill="#8f2d2d">Z3</text>
+        <text x="${cx}" y="${H-16}" font-size="11" text-anchor="middle" fill="#46566a">${f(d.L,2)} ft x ${f(d.W,2)} ft roof plan, a = ${f(r.a,2)} ft</text>
+      </svg>`;
+    }
+    function renderKPIs(d,r){
+      const anchorBasis = d.anchorBasis;
+      const capEntered = d.anchorT > 0 && d.anchorV > 0;
+      const anchorValue = anchorBasis === "Strength" ? r.tensionStrength : r.tensionASD;
+      const anchorSub = capEntered ? `${f(r.anchorInteraction,2)} interaction, ${anchorBasis}` : `${anchorBasis} demand; capacity pending`;
+      const snowSub = d.snowCap > 0 ? `rating ${f(d.snowCap,0)} psf vs ${f(r.snowBalanced,1)} psf` : `${f(r.snowBalanced,1)} psf; manufacturer rating unknown`;
+      const roofSub = `${f(Math.abs(r.pz1s),1)} / ${f(Math.abs(r.pz2s),1)} / ${f(Math.abs(r.pz3s),1)} psf uplift, strength`;
+      const decisionStatus = r.decisionClass === "pass" ? "pass" : r.decisionClass === "fail" ? "fail" : "missing";
+      const superStatus = r.superstructure.status === "ignored" ? "missing" : r.superstructure.status;
+      const superLabel = r.superstructure.status === "pass" ? "Pass" : r.superstructure.status === "fail" ? "Fail" : r.superstructure.status === "ignored" ? "Off" : "Missing";
+      $("kpiGrid").innerHTML = `
+        <div class="kpi ${statusClass(decisionStatus)}"><div class="label">Proposal path</div><div class="value">${r.decisionClass === "pass" ? "Proceed" : r.decisionClass === "fail" ? "Hold" : "Conditional"}</div><div class="sub">${esc(r.decisionTitle)}</div></div>
+        <div class="kpi ${statusClass(r.anchorStatus)}"><div class="label">Critical anchor tension</div><div class="value">${f(anchorValue,0)} lb</div><div class="sub">${esc(anchorSub)}</div></div>
+        <div class="kpi ${statusClass(r.snowStatus)}"><div class="label">Snow load</div><div class="value">${k(r.snowTotal)} kips</div><div class="sub">${esc(snowSub)}</div></div>
+        <div class="kpi ${statusClass(superStatus)}"><div class="label">Superstructure</div><div class="value">${superLabel}</div><div class="sub">${esc(r.superstructure.summary)}</div></div>
+        <div class="kpi status-info"><div class="label">Free-roof pressures</div><div class="value">${f(r.qDesign,1)} psf</div><div class="sub">q design; zones ${esc(roofSub)}</div></div>`;
+    }
+    function renderTables(d,r){
+      const ovrNote = r.anyOverride ? " (engineer override active)" : "";
+      $("keyTables").innerHTML = `
+        <table>
+          <tbody>
+            <tr><th colspan="2">Wind Pressure (open / free roof)</th></tr>
+            <tr><td>Kz at h</td><td class="num">${f(r.Kh,3)}</td></tr>
+            <tr><td>q design after Kd (strength)</td><td class="num">${f(r.qDesign,2)} psf</td></tr>
+            <tr><td>h/L for free-roof figures</td><td class="num">${f(r.hOverL,2)} ${r.hlOK ? "" : "&#9888; outside 0.25-1.0"}</td></tr>
+            <tr><td>C_N uplift Z1 / Z2 / Z3${ovrNote}</td><td class="num">${f(r.cn1[1],2)} / ${f(r.cn2[1],2)} / ${f(r.cn3[1],2)}</td></tr>
+            <tr><td>C&amp;C uplift Z1 / Z2 / Z3 (q&middot;G&middot;C_N)</td><td class="num">${f(r.pz1s,1)} / ${f(r.pz2s,1)} / ${f(r.pz3s,1)} psf</td></tr>
+            <tr><td>C&amp;C downward Z1 / Z2 / Z3</td><td class="num">+${f(r.pz1p,1)} / +${f(r.pz2p,1)} / +${f(r.pz3p,1)} psf</td></tr>
+            <tr><td>MWFRS worst uplift case</td><td class="num">${esc(r.worstUp ? r.worstUp.label : "n/a")}: CNW ${f(r.worstUp?r.worstUp.cnw:0,2)}, CNL ${f(r.worstUp?r.worstUp.cnl:0,2)}</td></tr>
+            <tr><td>Gross uplift used</td><td class="num">${k(r.grossUsed)} kips</td></tr>
+            <tr><td>Uplift method</td><td class="num">${esc(r.grossMethod)}</td></tr>
+            <tr><th colspan="2">Anchorage Screen</th></tr>
+            <tr><td>Direct uplift / anchor</td><td class="num">${f(r.directStrength,0)} lb strength / ${f(r.directASD,0)} lb ASD</td></tr>
+            <tr><td>Overturning add / critical anchor</td><td class="num">${f(r.otAnchorStrength,0)} lb strength / ${f(r.otAnchorASD,0)} lb ASD</td></tr>
+            <tr><td>Total critical tension</td><td class="num">${f(r.tensionStrength,0)} lb strength / ${f(r.tensionASD,0)} lb ASD</td></tr>
+            <tr><td>Shear / anchor</td><td class="num">${f(r.shearStrength,0)} lb strength / ${f(r.shearASD,0)} lb ASD</td></tr>
+            <tr><th colspan="2">Snow + Gravity</th></tr>
+            <tr><td>Snow basis</td><td class="num">${esc(r.snowBasisText)}</td></tr>
+            <tr><td>Balanced roof snow used</td><td class="num">${f(r.snowBalanced,1)} psf</td></tr>
+            <tr><td>Roof live load Lr</td><td class="num">${f(r.lrUsed,1)} psf ${d.roofLiveOverride > 0 ? "(override)" : "(auto)"}</td></tr>
+            <tr><td>Governing gravity case</td><td class="num">${esc(r.gravityGovLabel)}: ${k(r.gravityGoverning)} kips</td></tr>
+            <tr><td>Dead load</td><td class="num">${k(d.D)} kips (${f(d.Dpsf,2)} psf)</td></tr>
+            <tr><td>Average gravity / post</td><td class="num">${k(r.postGravity)} kips</td></tr>
+          </tbody>
+        </table>
+        <p class="calc-note">Free-roof pressures use p = q&middot;G&middot;C_N (G = ${f(r.G,2)}) per ASCE 7 open-building provisions (${esc(r.code.ccFig)} C&amp;C, ${esc(r.code.mwFig)} MWFRS), with the &plusmn;${f(d.minPressure,0)} psf C&amp;C minimum. Hip roofs use the pitched free-roof analog. Verify with the engineer of record before sealing.</p>`;
+    }
+    function renderSuperTables(d,r){
+      const S = r.superstructure;
+      if(S.status === "ignored"){
+        $("superTables").innerHTML = `<p class="calc-note">Superstructure checks are disabled for this run.</p>`;
+        return;
+      }
+      const memberRows = S.members.map(m => {
+        if(m.label && m.label.toLowerCase().includes("post")){
+          return `<tr>
+            <td>${esc(m.label)}<br><span class="hint">${f(m.b,2)} in x ${f(m.depth,2)} in, CP=${f(m.CP,2)}</span></td>
+            <td class="num">P=${f(m.Pcomp,0)} lb<br>M=${f(m.Mpost/12,0)} lb-ft</td>
+            <td class="num">fc=${f(m.fc,1)} psi<br>fb=${f(m.fb,1)} psi</td>
+            <td class="num">le/d=${f(m.KLr,1)}<br>NDS 3.9.2=${f(m.ratio,2)}</td>
+            <td>${statusPill(m.strengthStatus)}</td>
+          </tr>`;
+        }
+        const capText = m.cap ? `cap ratio ${f(m.cap.ratio,2)}` : `stress ${f(m.strengthRatio,2)} (${esc(m.gov ? m.gov.name : "")})`;
+        return `<tr>
+          <td>${esc(m.label)}<br><span class="hint">${f(m.b,2)} in x ${f(m.depth,2)} in, ${esc(m.spans)}</span></td>
+          <td class="num">M=${f(m.gov ? m.gov.M : 0,0)} lb-ft<br>V=${f(m.gov ? m.gov.V : 0,0)} lb</td>
+          <td class="num">fb=${f(m.gov ? m.gov.fb : 0,0)} psi<br>fv=${f(m.gov ? m.gov.fv : 0,0)} psi</td>
+          <td class="num">${capText}<br>defl ${f(m.deflRatio,2)} ${m.deflStatus === "fail" ? "&#9888;" : ""}</td>
+          <td>${statusPill(m.strengthStatus)}</td>
+        </tr>`;
+      }).join("");
+      const connRows = S.connections.map(c => {
+        const chk = c.check;
+        const capText = chk.status === "missing" ? "capacity missing" : f(chk.cap,0);
+        const demandText = chk.status === "missing"
+          ? `${f(c.demand,1)} ${esc(c.units)} ${esc(c.basis)}`
+          : `${f(chk.demandAtCapBasis,1)} ${esc(c.units)} at capacity basis`;
+        return `<tr>
+          <td>${esc(c.label)}</td>
+          <td class="num">${demandText}</td>
+          <td class="num">${esc(capText)}</td>
+          <td class="num">${chk.status === "missing" ? "--" : f(chk.ratio,2)}</td>
+          <td>${statusPill(chk.status)}</td>
+        </tr>`;
+      }).join("");
+      $("superTables").innerHTML = `
+        <div class="decision ${S.status === "pass" ? "pass" : S.status === "fail" ? "fail" : ""}" style="margin-bottom:12px">
+          <h2>${S.status === "pass" ? "Superstructure strength screen passes" : S.status === "fail" ? "Superstructure strength check fails" : "Superstructure capacities missing"}</h2>
+          <p>${esc(S.summary)}</p>
+        </div>
+        <div class="split">
+          <div>
+            <h3 class="section-title">Members <span class="badge">strength + deflection separated</span></h3>
+            <table>
+              <thead><tr><th>Member</th><th class="num">Demand</th><th class="num">Stress</th><th class="num">Ratios</th><th>Status</th></tr></thead>
+              <tbody>${memberRows}</tbody>
+            </table>
+            <p class="calc-note">ASD load cases: D+S (CD ${f(d.cdSnow,2)}), D+Lr (CD 1.25), D+0.6W, D+0.45W+0.75S, 0.6W-0.6D (CD ${f(d.cdWind,2)}). Status reflects STRENGTH; deflection shown separately. Replace assumed sections/values with confirmed data before sealing.</p>
+          </div>
+          <div>
+            <h3 class="section-title">Panels + Connections</h3>
+            <table>
+              <thead><tr><th>Item</th><th class="num">Demand</th><th class="num">Capacity</th><th class="num">Ratio</th><th>Status</th></tr></thead>
+              <tbody>${connRows}</tbody>
+            </table>
+            <p class="calc-note">Unknown proprietary capacities stay marked missing. Enter documented values only when available from the manufacturer, test data, ESR/NOA, or engineer-approved assumptions.</p>
+          </div>
+        </div>`;
+    }
+    function leadSummary(d,r){
+      const cap = d.anchorT > 0 && d.anchorV > 0 ? `${d.anchorBasis} T=${f(d.anchorT,0)} lb, V=${f(d.anchorV,0)} lb` : "not entered";
+      const slab = d.slab > 0 ? `${f(d.slab,2)} in slab, edge distance ${f(d.edge,2)} in` : "unknown";
+      return [
+        `Lead: ${d.leadName}`,
+        `Project: ${d.siteAddress}`,
+        `Jurisdiction: ${d.jurisdiction}`,
+        `Product: ${d.product}`,
+        `Criteria: Vult ${f(d.V,0)} mph, Exposure ${d.exp}, ${r.code.label}, roof snow ${f(r.snowBalanced,1)} psf (${r.snowBasisText})`,
+        `Geometry: ${f(d.L,2)} ft x ${f(d.W,2)} ft roof, ${d.nPosts} posts, ${d.nAnchors} anchor points`,
+        `Wind method: open/free roof, p = q*G*CN (${r.code.ccFig} C&C, ${r.code.mwFig} MWFRS), flow = ${d.flow}`,
+        `Wind: q=${f(r.qDesign,2)} psf, gross uplift used=${k(r.grossUsed)} kips (${r.grossMethod})`,
+        `Roof C&C uplift: Z1 ${f(r.pz1s,1)} psf, Z2 ${f(r.pz2s,1)} psf, Z3 ${f(r.pz3s,1)} psf strength; downward +${f(r.pz3p,1)} psf max`,
+        `Superstructure: ${r.superstructure.status.toUpperCase()} - ${r.superstructure.summary}`,
+        `Anchors: critical demand ${f(r.tensionStrength,0)} lb T / ${f(r.shearStrength,0)} lb V strength; ${f(r.tensionASD,0)} lb T / ${f(r.shearASD,0)} lb V ASD; capacity ${cap}`,
+        `Snow: ${k(r.snowTotal)} kips total; Lr ${f(r.lrUsed,1)} psf; governing gravity = ${r.gravityGovLabel}; avg ${k(r.postGravity)} kips/post; manufacturer snow rating ${d.snowCap > 0 ? f(d.snowCap,0) + " psf" : "unknown"}`,
+        `Foundation info: ${slab}`,
+        `Decision: ${r.decisionTitle}. ${r.decisionText}`
+      ].join("\n");
+    }
+    function renderReport(d,r){
+      const anchorPill = r.anchorStatus === "pass" ? pill("pass","anchor screen pass") : r.anchorStatus === "fail" ? pill("fail","anchor screen fail") : pill("warn","anchor capacity pending");
+      const snowPill = r.snowStatus === "pass" ? pill("pass","snow rating entered") : r.snowStatus === "fail" ? pill("fail","snow rating fail") : pill("warn","snow rating unknown");
+      const superPill = d.superGate === "missing" ? pill("warn","superstructure data missing") : pill("pass","superstructure path selected");
+      const superCalcPill = r.superstructure.status === "pass" ? pill("pass","member screen pass") : r.superstructure.status === "fail" ? pill("fail","member screen fail") : r.superstructure.status === "ignored" ? pill("warn","member screen off") : pill("warn","connection capacities missing");
+      const superMemberRows = r.superstructure.members.map(m => {
+        if(m.label && m.label.toLowerCase().includes("post")){
+          return `<tr><td>${esc(m.label)}</td><td class="num">P=${f(m.Pcomp,0)} lb; M=${f(m.Mpost/12,0)} lb-ft</td><td class="num">${f(m.ratio,2)}</td><td>${statusPill(m.strengthStatus)}</td></tr>`;
+        }
+        return `<tr><td>${esc(m.label)}</td><td class="num">M=${f(m.gov ? m.gov.M : 0,0)} lb-ft; V=${f(m.gov ? m.gov.V : 0,0)} lb (${esc(m.gov ? m.gov.name : "")})</td><td class="num">${m.cap ? f(m.cap.ratio,2) : f(m.strengthRatio,2)} str / ${f(m.deflRatio,2)} defl</td><td>${statusPill(m.strengthStatus)}</td></tr>`;
+      }).join("");
+      const superConnRows = r.superstructure.connections.map(c => `<tr><td>${esc(c.label)}</td><td class="num">${f(c.demand,1)} ${esc(c.units)} ${esc(c.basis)}</td><td class="num">${c.check.status === "missing" ? "missing" : f(c.check.cap,0)}</td><td>${statusPill(c.check.status)}</td></tr>`).join("");
+      const mwRows = r.mwCases.map(c => `<tr><td>${esc(c.label)}</td><td class="num">${f(c.cnw,2)}</td><td class="num">${f(c.cnl,2)}</td><td class="num">${f(c.avg,2)}</td></tr>`).join("");
+      $("report").innerHTML = `
+        <h2>Preliminary Wind and Snow Screening Report &mdash; Open-Roof Structure</h2>\n        <p class="hint"><strong>PUBLIC SCREENING TOOL OUTPUT &mdash; NOT A SEALED ENGINEERING DESIGN.</strong> Preliminary/educational only; all results require verification by a licensed Professional Engineer and confirmation of jurisdiction requirements.</p>
+        <p><strong>Project:</strong> ${esc(d.siteAddress)}<br>
+        <strong>Jurisdiction:</strong> ${esc(d.jurisdiction)}<br>
+        <strong>Product:</strong> ${esc(d.product)}</p>
+        <p>${anchorPill} ${snowPill} ${superPill} ${superCalcPill}</p>
+        <h3>Decision</h3>
+        <p><strong>${esc(r.decisionTitle)}.</strong> ${esc(r.decisionText)}</p>
+        <h3>Method</h3>
+        <p>The structure is treated as an OPEN building with a free roof. Net design pressures use p = q&middot;G&middot;C_N with G = ${f(r.G,2)}: C&amp;C coefficients from ${esc(r.code.label)} ${esc(r.code.ccFig)} (pitched free roofs, 0.25 &le; h/L &le; 1.0; h/L here = ${f(r.hOverL,2)}${r.hlOK ? "" : " - OUTSIDE the figure's range, engineer to resolve"}), MWFRS from ${esc(r.code.mwFig)} enveloped over load cases A/B${d.flow === "envelope" ? " and clear/obstructed flow" : ` for ${d.flow === "obst" ? "obstructed" : "clear"} flow`}. A hip free roof is not directly tabulated in ASCE 7; the pitched free-roof figures are used as the closest analog. Snow follows ASCE 7 Ch. 7 (${esc(r.snowBasisText)}); snow and roof live load are combined as max(S, Lr). Member screening uses NDS ASD with case-specific CD and the NDS 3.7.1 column stability factor.</p>
+        <h3>Design Inputs</h3>
+        <table>
+          <tbody>
+            <tr><th>Item</th><th class="num">Value</th></tr>
+            <tr><td>Wind standard</td><td class="num">${esc(r.code.label)}</td></tr>
+            <tr><td>Basic wind speed</td><td class="num">${f(d.V,0)} mph</td></tr>
+            <tr><td>Exposure / Kzt / Kd / Ke</td><td class="num">${esc(d.exp)} / ${f(d.Kzt,2)} / ${f(d.Kd,2)} / ${f(d.Ke,2)}</td></tr>
+            <tr><td>Roof plan area</td><td class="num">${f(d.area,2)} sf</td></tr>
+            <tr><td>Mean roof height</td><td class="num">${f(d.h,2)} ft</td></tr>
+            <tr><td>Roof type and slope</td><td class="num">${esc(d.roofType)}, ${f(d.theta,1)} deg</td></tr>
+            <tr><td>Wind flow condition below roof</td><td class="num">${esc(d.flow)}</td></tr>
+            <tr><td>Dead load used for uplift resistance</td><td class="num">${f(d.D,0)} lb (${f(d.Dpsf,2)} psf)</td></tr>
+            <tr><td>Balanced roof snow used</td><td class="num">${f(r.snowBalanced,1)} psf</td></tr>
+            <tr><td>Roof live load Lr</td><td class="num">${f(r.lrUsed,1)} psf</td></tr>
+          </tbody>
+        </table>
+        <h3>MWFRS Free-Roof Load Cases (${esc(r.code.mwFig)})</h3>
+        <table>
+          <tbody>
+            <tr><th>Case</th><th class="num">CNW</th><th class="num">CNL</th><th class="num">Avg C_N</th></tr>
+            ${mwRows}
+          </tbody>
+        </table>
+        <h3>Wind Results</h3>
+        <table>
+          <tbody>
+            <tr><th>Item</th><th class="num">Strength</th><th class="num">ASD</th></tr>
+            <tr><td>q design</td><td class="num">${f(r.qDesign,2)} psf</td><td class="num">${f(0.6*r.qDesign,2)} psf</td></tr>
+            <tr><td>Roof C&amp;C Zone 1 uplift (C_N ${f(r.cn1[1],2)})</td><td class="num">${f(r.pz1s,1)} psf</td><td class="num">${f(r.pz1a,1)} psf</td></tr>
+            <tr><td>Roof C&amp;C Zone 2 uplift (C_N ${f(r.cn2[1],2)})</td><td class="num">${f(r.pz2s,1)} psf</td><td class="num">${f(r.pz2a,1)} psf</td></tr>
+            <tr><td>Roof C&amp;C Zone 3 uplift (C_N ${f(r.cn3[1],2)})</td><td class="num">${f(r.pz3s,1)} psf</td><td class="num">${f(r.pz3a,1)} psf</td></tr>
+            <tr><td>Roof C&amp;C max downward</td><td class="num">+${f(Math.max(r.pz1p,r.pz2p,r.pz3p),1)} psf</td><td class="num">+${f(0.6*Math.max(r.pz1p,r.pz2p,r.pz3p),1)} psf</td></tr>
+            <tr><td>Gross global uplift used (${esc(r.grossMethod)})</td><td class="num">${k(r.grossUsed)} kips</td><td class="num">${k(0.6*r.grossUsed)} kips</td></tr>
+            <tr><td>Lateral force screen</td><td class="num">${k(r.lateral)} kips</td><td class="num">${k(0.6*r.lateral)} kips</td></tr>
+          </tbody>
+        </table>
+        <h3>Snow and Gravity Results</h3>
+        <table>
+          <tbody>
+            <tr><th>Item</th><th class="num">Value</th></tr>
+            <tr><td>Snow basis</td><td class="num">${esc(r.snowBasisText)}</td></tr>
+            <tr><td>Total roof snow (balanced)</td><td class="num">${k(r.snowTotal)} kips</td></tr>
+            <tr><td>Total roof live</td><td class="num">${k(r.liveTotal)} kips</td></tr>
+            <tr><td>Governing gravity case</td><td class="num">D + ${esc(r.gravityGovLabel)} = ${k(r.gravityTotal)} kips</td></tr>
+            <tr><td>Average gravity reaction per post</td><td class="num">${k(r.postGravity)} kips/post</td></tr>
+          </tbody>
+        </table>
+        <h3>Anchorage Demand</h3>
+        <table>
+          <tbody>
+            <tr><th>Item</th><th class="num">Strength</th><th class="num">ASD</th></tr>
+            <tr><td>Direct net uplift per anchor</td><td class="num">${f(r.directStrength,0)} lb</td><td class="num">${f(r.directASD,0)} lb</td></tr>
+            <tr><td>Overturning add per critical anchor</td><td class="num">${f(r.otAnchorStrength,0)} lb</td><td class="num">${f(r.otAnchorASD,0)} lb</td></tr>
+            <tr><td>Total critical anchor tension</td><td class="num">${f(r.tensionStrength,0)} lb</td><td class="num">${f(r.tensionASD,0)} lb</td></tr>
+            <tr><td>Anchor shear</td><td class="num">${f(r.shearStrength,0)} lb</td><td class="num">${f(r.shearASD,0)} lb</td></tr>
+            <tr><td>Concrete breakout (upper-bound screen)</td><td class="num" colspan="2">${esc(r.concreteText)}</td></tr>
+          </tbody>
+        </table>
+        <h3>Superstructure Member Screen</h3>
+        <table>
+          <tbody>
+            <tr><th>Member</th><th class="num">Demand (governing case)</th><th class="num">Ratio</th><th>Status</th></tr>
+            ${superMemberRows || '<tr><td colspan="4">Superstructure member check disabled.</td></tr>'}
+          </tbody>
+        </table>
+        <h3>Panel and Connection Screen</h3>
+        <table>
+          <tbody>
+            <tr><th>Item</th><th class="num">Demand</th><th class="num">Capacity</th><th>Status</th></tr>
+            ${superConnRows || '<tr><td colspan="4">Connection check disabled.</td></tr>'}
+          </tbody>
+        </table>
+        <h3>Scope Conditions</h3>
+        <ul>
+          <li>This is a preliminary screening calculation, not a sealed design.</li>
+          <li>The structure is screened as an open building / free roof using pitched free-roof C_N coefficients. A hip free roof is not directly tabulated in ASCE 7; the engineer of record must confirm this analog (or wind-tunnel/rational analysis) before sealing.${r.hlOK ? "" : " h/L is OUTSIDE the 0.25-1.0 range of the free-roof figures."}</li>
+          <li>Wood member checks use editable screening values and simplified load distribution. Confirm species, grade, section sizes, NDS adjustment factors (especially CM for exterior exposure), composite action, effective spans, and load path before sealing.</li>
+          <li>${r.unbalancedFlag ? "Unbalanced (across-the-ridge) snow per ASCE 7 Sec. 7.6.1 applies at this slope and is NOT computed by this screen; evaluate it in the sealed calculation." : "Confirm unbalanced/drift snow applicability in the sealed calculation."}</li>
+          <li>Concrete anchor design must be completed using actual slab thickness, reinforcement, edge distances, concrete strength, anchor product evaluation, and ACI 318 provisions. The built-in breakout value is an upper-bound informational screen only.</li>
+          <li>Full gazebo certification requires AHJ acceptance of the manufacturer package or product-specific sealed member and connection capacity data.</li>
+          <li>Snow certification is blocked when the manufacturer snow rating is unknown or below the required roof snow load. The manufacturer's "remove accumulated snow" and residential/ornamental-use statements conflict with a permanent snow rating; disclose to the client.</li>
+          <li>Confirm the code-adopted ASCE 7 edition and required wind/snow loads with your local building department (AHJ); state and local amendments vary.</li>
+        </ul>`;
+    }
+    function render(){
+      const d = read();
+      if(!d.area || !d.V || !d.h){ return; }
+      const r = compute(d);
+      renderKPIs(d,r);
+      $("decisionBox").className = `decision ${r.decisionClass === "pass" ? "pass" : r.decisionClass === "fail" ? "fail" : ""}`;
+      $("decisionBox").innerHTML = `<h2>${esc(r.decisionTitle)}</h2><p>${esc(r.decisionText)}</p>`;
+      $("roofViz").innerHTML = roofSVG(d,r);
+      renderTables(d,r);
+      renderSuperTables(d,r);
+      const summary = leadSummary(d,r);
+      $("leadText").textContent = summary;
+      renderReport(d,r);
+      window.__lastCalc = {inputs:d, results:r, summary};
+    }
+    // Fill the override boxes with the current auto table values (for inspection/tweaks).
+    function applySeed(){
+      const d = read();
+      const r = compute(d);
+      // Show the pure auto values (recompute ignoring existing overrides):
+      const a = r.a;
+      const z3 = ccZoneCN(d.theta, d.flow, 0, d.Aeff, a);
+      const z2 = ccZoneCN(d.theta, d.flow, 1, d.Aeff, a);
+      const z1 = ccZoneCN(d.theta, d.flow, 2, d.Aeff, a);
+      $("z3p").value = f(z3[0],2); $("z3n").value = f(z3[1],2);
+      $("z2p").value = f(z2[0],2); $("z2n").value = f(z2[1],2);
+      $("z1p").value = f(z1[0],2); $("z1n").value = f(z1[1],2);
+      render();
+    }
+    function clearSeed(){
+      ["z3p","z3n","z2p","z2n","z1p","z1n"].forEach(id => { $(id).value = ""; });
+      render();
+    }
+    function loadSample(){
+      // Generic worked example: 12 ft x 16 ft hip-roof cedar gazebo kit on a slab.
+      const values = {
+        leadName:"", leadEmail:"", leadPhone:"", jurisdiction:"", siteAddress:"", leadNotes:"",
+        product:"",
+        roofType:"hip", slopeDeg:20, roofLength:16, roofWidth:12, meanRoofHeight:9.5,
+        deadLoadTotal:900, postsLong:2, postsWide:2, anchorsPerPost:2, postLineCount:2,
+        baseWidth:11, baseLength:15, codeEd:"ASCE7-16", windSpeed:115, exposure:"C",
+        effectiveArea:10, Kzt:1.0, Ke:1.0, Kd:0.85, flowCond:"envelope",
+        globalMethod:"mwfrs", globalCN:2.0,
+        lateralCoeff:0.60, lateralHeight:8.5, minPressure:16,
+        snowBasis:"ground", snowLoad:20, pg:20, ceSnow:0.9, ctSnow:1.2, isSnow:1.0, slippery:"yes", csOverride:0, roofLiveOverride:0,
+        superMode:"screen", woodFb:875, woodFv:155, woodFc:1000, woodE:1100000, woodEmin:0, deflRatio:180,
+        cdSnow:1.15, cdWind:1.6, cmF:1.0, ctF:1.0, cfF:1.0, crF:1.0, clF:1.0,
+        rafterB:1.5, rafterD:3.5, rafterSpan:6.0, rafterSpacing:24, rafterZone:"z3", rafterCap:0,
+        beamB:3.0, beamD:5.5, beamSpan:8.0, beamTrib:6.0, beamSpans:2, beamCap:0,
+        postB:5.5, postD:5.5, postHeight:8.0, postK:1.0, postMomentFactor:0.50, postAxis:"weak",
+        panelCap:0, panelBasis:"ASD", rtbCount:24, rtbCap:0, beamPostCap:0, postMountCap:0, gussetCap:0, connBasis:"ASD",
+        anchorBasis:"ASD", anchorTension:0, anchorShear:0, slabThickness:0, edgeDistance:0,
+        concreteFpc:3000, anchorHef:0, anchorKc:24, superGate:"missing", snowCapacity:0
+      };
+      Object.entries(values).forEach(([id,val]) => { if($(id)) $(id).value = val; });
+      clearSeed();
+    }
+    function acceptDisclaimer(){
+      const m = $("disclaimerModal");
+      if(m) m.classList.add("hidden");
+    }
+    function emailResults(){
+      const sum = window.__lastCalc ? window.__lastCalc.summary : ($("leadText") ? $("leadText").textContent : "");
+      const body = "Hi,\n\nI ran your gazebo/pergola screening calculator. Results below.\n\n" + sum + "\n\n(Generated by the public screening tool - preliminary only.)";
+      const href = "mailto:info@oasisengineering.com?subject=" + encodeURIComponent("Gazebo screening results") + "&body=" + encodeURIComponent(body).slice(0, 1800);
+      window.location.href = href;
+    }
+    async function copySummary(){
+      const text = window.__lastCalc ? window.__lastCalc.summary : $("leadText").textContent;
+      try{
+        await navigator.clipboard.writeText(text);
+        alert("Summary copied.");
+      }catch(e){
+        alert("Copy failed. Select the lead summary text manually.");
+      }
+    }
+    function downloadLead(){
+      const payload = window.__lastCalc || {};
+      const name = (payload.inputs && payload.inputs.leadName ? payload.inputs.leadName : "gazebo_lead").replace(/[^a-z0-9]+/gi,"_").toLowerCase().slice(0,50);
+      const blob = new Blob([JSON.stringify(payload,null,2)], {type:"application/json"});
+      const aEl = document.createElement("a");
+      aEl.href = URL.createObjectURL(blob);
+      aEl.download = `${name}_${new Date().toISOString().slice(0,10)}.json`;
+      aEl.click();
+      URL.revokeObjectURL(aEl.href);
+    }
+    if(hasDOM){
+      document.addEventListener("input", () => render());
+      document.addEventListener("change", () => render());
+      document.addEventListener("DOMContentLoaded", () => render());
+    }
+    // Exposed for automated verification harnesses (node):
+    if(typeof module !== "undefined" && module.exports){
+      module.exports = {compute, ccZoneCN, ccBase, mwfrsCases, csFactor, roofLiveLoad, columnCP, Kz, zoneWidth, flexMemberCheck, computeSuperstructure, G_FREE};
+    }
+  </script>
+</body>
+</html>
