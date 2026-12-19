@@ -374,7 +374,7 @@
             <div class="field"><label for="z2p">Z2 C_N downward</label><input id="z2p" type="number" step="0.01" placeholder="auto"></div>
             <div class="field"><label for="z1p">Z1 C_N downward</label><input id="z1p" type="number" step="0.01" placeholder="auto"></div>
           </div>
-          <p class="hint">Auto values are open-building pitched free-roof net pressure coefficients C_N from ASCE 7-16/-22 Fig. 30.7-2 (= 7-10 Fig. 30.8-2), linearly interpolated on slope, stepped on effective wind area vs zone width a, and enveloped over clear/obstructed flow when selected. Pressure p = q&middot;G&middot;C_N with G = 0.85. Leave blank for auto; enter values to override (overrides bypass area stepping).</p>
+          <p class="hint">Auto values are open-building pitched free-roof net pressure coefficients C_N from ASCE 7-16 Fig. 30.7-2 (= 7-10 Fig. 30.8-2; ASCE 7-22 moved open buildings to Sec. 30.5), linearly interpolated on slope, stepped on effective wind area vs zone width a, and enveloped over clear/obstructed flow when selected. Pressure p = q&middot;G&middot;C_N with G = 0.85. Leave blank for auto; enter values to override (overrides bypass area stepping).</p>
         </details>
       </section>
 
@@ -580,25 +580,33 @@
     // Terrain constants. NOTE (verified 2026-06-08): produce Kz = 0.85 at the 15 ft
     // minimum for Exposure C. For h < zmin, zmin governs and exact zg/alpha are
     // immaterial. Spot-check vs the published table before reuse above 15 ft.
+    // [R13-G7] zmin here is the floor on z used for Kz. Exposure D was 7 ft, which is the
+    // gust-factor zmin (equivalent height z-bar), not a Kz floor: it gave Kz 0.95 instead of 1.03
+    // at h = 9.5 ft (about 7.6% low). D now uses the same 15 ft floor as C. Exposure B is left at
+    // 30 ft (Kz 0.70, higher than a 15 ft floor gives) - PE REVIEW: confirm the Table 26.10-1
+    // notes for the adopted edition before lowering it.
     const EXPOSURE_TABLE = {
       "ASCE7-22": {
         coef: 2.41,
         B: {alpha:7.5, zg:3280, zmin:30},
         C: {alpha:9.8, zg:2460, zmin:15},
-        D: {alpha:11.5, zg:1935, zmin:7}
+        D: {alpha:11.5, zg:1935, zmin:15}
       },
       "ASCE7-16": {
         coef: 2.01,
         B: {alpha:7.0, zg:1200, zmin:30},
         C: {alpha:9.5, zg:900, zmin:15},
-        D: {alpha:11.5, zg:700, zmin:7}
+        D: {alpha:11.5, zg:700, zmin:15}
       }
     };
     // Kd handling by edition (verified vs ASCE 7-22 Sec. 26.10.2): 7-22 removed Kd
     // from qz (applied in the pressure equation instead); 7-16 keeps Kd inside qz.
     // Both paths apply Kd exactly once; only the printed intermediate qh differs.
+    // [R13-G9] ASCE 7-22 renumbered Chapter 30: open buildings are Sec. 30.5 (Sec. 30.7 is roof
+    // overhangs in that edition), so the 7-16 figure number is not cited for 7-22. Only the section
+    // is cited here - PE REVIEW: confirm the 7-22 figure number for pitched free roofs.
     const CODE_REFS = {
-      "ASCE7-22": {label:"ASCE 7-22", kdInQh:false, ccFig:"Fig. 30.7-2", mwFig:"Fig. 27.3-5"},
+      "ASCE7-22": {label:"ASCE 7-22", kdInQh:false, ccFig:"Sec. 30.5 pitched free-roof figure", mwFig:"Fig. 27.3-5"},
       "ASCE7-16": {label:"ASCE 7-16", kdInQh:true, ccFig:"Fig. 30.7-2", mwFig:"Fig. 27.3-5"}
     };
     // Gust effect factor for free roofs: p = qh * G * CN (Secs. 27.3.2 / 30.7).
@@ -795,7 +803,7 @@
         {name:"D + 0.45W + 0.75S",  w:(env.Dpsf + 0.75 * 0.6 * pDown + 0.75 * env.S) * tribFt, CD:d.cdWind, dir:"down"},
         {name:"0.6W up - 0.6D",     w:Math.max((0.6 * pUp - 0.6 * env.Dpsf), 0) * tribFt,   CD:d.cdWind, dir:"up"}
       ];
-      let gov = null, govDown = null, govUp = null;
+      let gov = null, govDown = null, govUp = null, govM = null;
       cases.forEach(c => {
         const M = coef.m * c.w * L * L;          // lb-ft
         const V = coef.v * c.w * L;              // lb
@@ -808,6 +816,7 @@
         const r = Math.max(rb, rv);
         const rec = {name:c.name, w:c.w, M, V, fb, fv, rb, rv, r, dir:c.dir};
         if(!gov || r > gov.r) gov = rec;
+        if(!govM || M > govM.M) govM = rec;      // [R13-G5] largest ASD moment, regardless of CD
         if(c.dir === "down" && (!govDown || c.w > govDown.w)) govDown = rec;
         if(c.dir === "up" && (!govUp || c.w > govUp.w)) govUp = rec;
       });
@@ -817,10 +826,14 @@
       const defl = EAdj > 0 && sec.I > 0 ? coef.defl * wIn * Math.pow(Lin, 4) / (EAdj * sec.I) : Infinity;
       const deflAllow = d.deflRatio > 0 ? Lin / d.deflRatio : Infinity;
       const deflRatio = deflAllow > 0 ? defl / deflAllow : Infinity;
-      const cap = manufacturerMomentCap > 0 ? capCheck(gov.M, manufacturerMomentCap, "ASD", "ASD") : null;
+      // [R13-G5] A manufacturer moment capacity carries no NDS load-duration factor, so it is compared
+      // with the LARGEST ASD moment of the five cases. The case that governs the wood stress ratio
+      // (which divides by CD) can have a smaller moment - e.g. D+S at CD 1.15 vs a wind case at CD 1.6.
+      const cap = manufacturerMomentCap > 0 ? capCheck(govM.M, manufacturerMomentCap, "ASD", "ASD") : null;
       const strengthRatio = cap ? cap.ratio : gov.r;
       const strengthStatus = cap ? cap.status : ratioStatus(gov.r);
       const deflStatus = ratioStatus(deflRatio);
+      if(cap) gov = govM;                        // report the case whose moment is compared with the capacity
       return {label, b, depth, spanFt:L, tribFt, spans:coef.label, sec,
         gov, govDown, govUp, cases, defl, deflAllow, deflRatio,
         strengthRatio, strengthStatus, deflStatus, cap,
@@ -877,17 +890,29 @@
       // ---- Panels + connections ----
       const panelDemandStrength = Math.max(Math.abs(r.pz1s), Math.abs(r.pz2s), Math.abs(r.pz3s));
       const panel = capCheck(panelDemandStrength, d.panelCap, "Strength", d.panelBasis);
-      const rtb = capCheck(r.grossUsed / Math.max(d.rtbCount, 1), d.rtbCap, "Strength", d.connBasis);
+      // [R13-G2] Roof-to-beam bracket: the average global (MWFRS) uplift per bracket is a floor, not
+      // the demand. A bracket that holds a rafter end sees that rafter's own uplift end reaction from
+      // the C&C zone pressure already used for the rafter check (simple span, W - 0.9D, one bracket
+      // per rafter end assumed - PE REVIEW if the kit shares a rafter end between several brackets).
+      const rtbGlobalStrength = r.grossUsed / Math.max(d.rtbCount, 1);
+      const rtbRafterStrength = Math.max(rafterEnv.pUp - 0.9 * env.Dpsf, 0) * (d.rafterSpacing / 12) * Math.max(d.rafterSpan, 0) / 2;
+      const rtbDemandStrength = Math.max(rtbGlobalStrength, rtbRafterStrength);
+      const rtb = capCheck(rtbDemandStrength, d.rtbCap, "Strength", d.connBasis);
       const beamPostDemandASD = Math.max(beam.govDown ? beam.govDown.V : 0, beam.govUp ? beam.govUp.V : 0);
       const beamPost = capCheck(beamPostDemandASD, d.beamPostCap, "ASD", d.connBasis);
-      const postMount = capCheck(r.tensionStrength, d.postMountCap, "Strength", d.connBasis);
+      // [R13-G1] Post mount: r.tensionStrength is tension PER ANCHOR. One mount serves one post, so
+      // the mount carries every anchor of that post: per-post tension = per-anchor x anchors per post.
+      const postMountDemandStrength = r.tensionStrength * d.anchorsPerPost;
+      const postMount = capCheck(postMountDemandStrength, d.postMountCap, "Strength", d.connBasis);
       const gusset = capCheck(r.lateral / Math.max(d.nPosts, 1), d.gussetCap, "Strength", d.connBasis);
       const connections = [
-        {label:"Roof panel/screw attachment", demand:panelDemandStrength, units:"psf", basis:"Strength", check:panel},
-        {label:"Roof-to-beam brackets", demand:r.grossUsed / Math.max(d.rtbCount, 1), units:"lb/bracket", basis:"Strength", check:rtb},
-        {label:"Beam-to-post/gusset vertical path", demand:beamPostDemandASD, units:"lb/connection", basis:"ASD", check:beamPost},
-        {label:"Post mount-to-post uplift path", demand:r.tensionStrength, units:"lb/mount", basis:"Strength", check:postMount},
-        {label:"Gusset/frame lateral path", demand:r.lateral / Math.max(d.nPosts, 1), units:"lb/post", basis:"Strength", check:gusset}
+        {label:"Roof panel/screw attachment", demand:panelDemandStrength, units:"psf", basis:"Strength", capBasis:d.panelBasis, check:panel},
+        {label:"Roof-to-beam brackets", demand:rtbDemandStrength, units:"lb/bracket", basis:"Strength", capBasis:d.connBasis, check:rtb,
+          note:rtbRafterStrength > rtbGlobalStrength ? "rafter end reaction governs" : "global average governs", globalShare:rtbGlobalStrength, rafterReaction:rtbRafterStrength},
+        {label:"Beam-to-post/gusset vertical path", demand:beamPostDemandASD, units:"lb/connection", basis:"ASD", capBasis:d.connBasis, check:beamPost},
+        {label:"Post mount-to-post uplift path", demand:postMountDemandStrength, units:"lb/mount", basis:"Strength", capBasis:d.connBasis, check:postMount,
+          note:`${d.anchorsPerPost} anchor${d.anchorsPerPost === 1 ? "" : "s"} per post`},
+        {label:"Gusset/frame lateral path", demand:r.lateral / Math.max(d.nPosts, 1), units:"lb/post", basis:"Strength", capBasis:d.connBasis, check:gusset}
       ];
       const members = [rafter, beam, post];
       const allStrength = members.map(x => x.strengthStatus).concat(connections.map(x => x.check.status));
@@ -1001,8 +1026,37 @@
       const otLine = d.baseWidth > 0 ? lateral * d.lateralHeight / d.baseWidth : 0;
       const otAnchorStrength = otLine / Math.max(d.postLineCount * d.anchorsPerPost, 1);
       const otAnchorASD = 0.6 * otAnchorStrength;
-      const tensionStrength = directStrength + otAnchorStrength;
-      const tensionASD = directASD + otAnchorASD;
+      // [R13-G3] MWFRS eccentricity. The free-roof load cases put different pressures on the windward
+      // and leeward halves (CNW != CNL), so the roof resultant is off centre and the two post lines do
+      // not share the net uplift equally. Statics for wind across the roof width W, two post lines
+      // baseWidth (b) apart, each roof half W/2 wide with its resultant W/4 from the centre line, and
+      // the lateral force acting downwind at lateralHeight:
+      //   windward line = (up - 0.9D)/2 + qG*(CNL - CNW)*area*W/(8b) + otLine
+      //   leeward line  = (up - 0.9D)/2 - qG*(CNL - CNW)*area*W/(8b) - otLine
+      // The roof couple adds to the lateral overturning tension only when the WINDWARD half carries
+      // the larger uplift (CNW < CNL); when the leeward half is heavier the two effects act on
+      // opposite lines. Every load case and both lines are checked with those signs, and only the
+      // amount ABOVE the earlier "uniform share + lateral overturning" line tension is added, so no
+      // demand is reduced by this change.
+      // Not available for the legacy-Cn and area-weighted options (no CNW/CNL split) - add is zero.
+      let eccLineStrength = 0, eccLineASD = 0, eccCase = null;
+      if(d.globalMethod !== "weighted" && d.globalMethod !== "cn" && d.baseWidth > 0){
+        const baseLineStrength = Math.max(grossUsed - 0.9 * d.D, 0) / 2 + otLine;
+        const baseLineASD = Math.max(0.6 * grossUsed - 0.6 * d.D, 0) / 2 + 0.6 * otLine;
+        mwCases.forEach(c => {
+          const up = -qG * c.avg * d.area;                                              // + = net uplift, lb
+          const couple = qG * (c.cnl - c.cnw) * d.area * d.W / 8 / d.baseWidth;         // + = windward line heavier, lb per line
+          const uniS = (up - 0.9 * d.D) / 2, uniA = (0.6 * up - 0.6 * d.D) / 2;
+          const lineS = Math.max(uniS + couple + otLine, uniS - couple - otLine);
+          const lineA = Math.max(uniA + 0.6 * couple + 0.6 * otLine, uniA - 0.6 * couple - 0.6 * otLine);
+          if(lineS - baseLineStrength > eccLineStrength){ eccLineStrength = lineS - baseLineStrength; eccCase = c; }
+          if(lineA - baseLineASD > eccLineASD) eccLineASD = lineA - baseLineASD;
+        });
+      }
+      const eccAnchorStrength = eccLineStrength / Math.max(d.postLineCount * d.anchorsPerPost, 1);
+      const eccAnchorASD = eccLineASD / Math.max(d.postLineCount * d.anchorsPerPost, 1);
+      const tensionStrength = directStrength + eccAnchorStrength + otAnchorStrength;
+      const tensionASD = directASD + eccAnchorASD + otAnchorASD;
       const shearStrength = lateral / Math.max(d.nAnchors,1);
       const shearASD = 0.6 * shearStrength;
 
@@ -1072,6 +1126,20 @@
         decisionTitle = "Proceed with defined engineering scope";
         decisionText = d.superGate === "ahj" ? "AHJ superstructure acceptance is selected, so a sealed anchorage/foundation package is a reasonable proposal scope." : "Entered superstructure capacities and trial anchorage pass the screen. Proceed to final design verification.";
       }
+      // [R13-G4] "Proceed" on the sealed-data path states that the entered superstructure capacities
+      // pass. That is not true when the superstructure check is switched off, and the tool's own
+      // scope condition says an unknown manufacturer snow rating blocks snow certification. Neither
+      // may read as a pass. The AHJ-acceptance path (anchorage/foundation scope only) is unchanged.
+      if(decisionClass === "pass" && d.superGate === "sealed"){
+        const gaps = [];
+        if(superstructure.status === "ignored") gaps.push("the superstructure check is switched off, so members and connections were not screened");
+        if(snowStatus === "missing") gaps.push("the manufacturer snow rating is not entered");
+        if(gaps.length){
+          decisionClass = "warn";
+          decisionTitle = "Conditional proposal recommended";
+          decisionText = `Trial anchorage passes, but ${gaps.join(" and ")}. Full-structure scope stays conditional until that is resolved.`;
+        }
+      }
       if(anchorStatus === "fail" || snowStatus === "fail" || superstructure.status === "fail"){
         decisionClass = "fail";
         decisionTitle = "Do not propose as-is";
@@ -1093,6 +1161,7 @@
         a, fieldArea, edgeArea, cornerArea, weightedPressure,
         mwCases, worstUp, worstDown, mwDownPsf, grossByMW, grossByCN, grossByWeighted, grossUsed, grossMethod,
         directStrength, directASD, lateral, otLine, otAnchorStrength, otAnchorASD, tensionStrength, tensionASD,
+        eccLineStrength, eccLineASD, eccAnchorStrength, eccAnchorASD, eccCase,
         shearStrength, shearASD,
         pf, cs, ps, snowMin, snowBalanced, snowBasisText, unbalancedFlag,
         lrAuto, lrUsed, snowTotal, liveTotal, gravityGoverning, gravityGovLabel, gravityTotal, postGravity, EminUsed,
@@ -1185,6 +1254,7 @@
             <tr><td>Uplift method</td><td class="num">${esc(r.grossMethod)}</td></tr>
             <tr><th colspan="2">Anchorage Screen</th></tr>
             <tr><td>Direct uplift / anchor</td><td class="num">${f(r.directStrength,0)} lb strength / ${f(r.directASD,0)} lb ASD</td></tr>
+            <tr><td>MWFRS eccentricity add / critical anchor</td><td class="num">${f(r.eccAnchorStrength,0)} lb strength / ${f(r.eccAnchorASD,0)} lb ASD</td></tr>
             <tr><td>Overturning add / critical anchor</td><td class="num">${f(r.otAnchorStrength,0)} lb strength / ${f(r.otAnchorASD,0)} lb ASD</td></tr>
             <tr><td>Total critical tension</td><td class="num">${f(r.tensionStrength,0)} lb strength / ${f(r.tensionASD,0)} lb ASD</td></tr>
             <tr><td>Shear / anchor</td><td class="num">${f(r.shearStrength,0)} lb strength / ${f(r.shearASD,0)} lb ASD</td></tr>
@@ -1231,7 +1301,7 @@
           ? `${f(c.demand,1)} ${esc(c.units)} ${esc(c.basis)}`
           : `${f(chk.demandAtCapBasis,1)} ${esc(c.units)} at capacity basis`;
         return `<tr>
-          <td>${esc(c.label)}</td>
+          <td>${esc(c.label)}${c.note ? `<br><span class="hint">${esc(c.note)}</span>` : ""}</td>
           <td class="num">${demandText}</td>
           <td class="num">${esc(capText)}</td>
           <td class="num">${chk.status === "missing" ? "--" : f(chk.ratio,2)}</td>
@@ -1293,7 +1363,16 @@
         }
         return `<tr><td>${esc(m.label)}</td><td class="num">M=${f(m.gov ? m.gov.M : 0,0)} lb-ft; V=${f(m.gov ? m.gov.V : 0,0)} lb (${esc(m.gov ? m.gov.name : "")})</td><td class="num">${m.cap ? f(m.cap.ratio,2) : f(m.strengthRatio,2)} str / ${f(m.deflRatio,2)} defl</td><td>${statusPill(m.strengthStatus)}</td></tr>`;
       }).join("");
-      const superConnRows = r.superstructure.connections.map(c => `<tr><td>${esc(c.label)}</td><td class="num">${f(c.demand,1)} ${esc(c.units)} ${esc(c.basis)}</td><td class="num">${c.check.status === "missing" ? "missing" : f(c.check.cap,0)}</td><td>${statusPill(c.check.status)}</td></tr>`).join("");
+      // [R13-G8] The printed table used to put a strength-level demand beside an ASD capacity with no
+      // basis label or ratio (e.g. "1090.3 lb Strength | 700 | PASS"). It now prints the capacity
+      // basis, the demand converted to that basis, and the ratio the status is based on.
+      const superConnRows = r.superstructure.connections.map(c => {
+        const miss = c.check.status === "missing";
+        return `<tr><td>${esc(c.label)}${c.note ? ` (${esc(c.note)})` : ""}</td><td class="num">${f(c.demand,1)} ${esc(c.units)} ${esc(c.basis)}</td><td class="num">${miss ? "missing" : `${f(c.check.cap,0)} ${esc(c.capBasis)}`}</td><td class="num">${miss ? "--" : `${f(c.check.demandAtCapBasis,1)} / ${f(c.check.cap,0)} = ${f(c.check.ratio,2)}`}</td><td>${statusPill(c.check.status)}</td></tr>`;
+      }).join("");
+      // [R13-G6] The Scope Conditions below now state that the low-slope/flat option is screened with
+      // the pitched free-roof coefficients (MWFRS held at the 7.5 deg row), and how anchor tension,
+      // bracket and post-mount demands are assembled. Disclosure only - no number changes from this.
       const mwRows = r.mwCases.map(c => `<tr><td>${esc(c.label)}</td><td class="num">${f(c.cnw,2)}</td><td class="num">${f(c.cnl,2)}</td><td class="num">${f(c.avg,2)}</td></tr>`).join("");
       $("report").innerHTML = `
         <h2>Preliminary Wind and Snow Screening Report &mdash; Open-Roof Structure</h2>\n        <p class="hint"><strong>PUBLIC SCREENING TOOL OUTPUT &mdash; NOT A SEALED ENGINEERING DESIGN.</strong> Preliminary/educational only; all results require verification by a licensed Professional Engineer and confirmation of jurisdiction requirements.</p>
@@ -1357,6 +1436,7 @@
           <tbody>
             <tr><th>Item</th><th class="num">Strength</th><th class="num">ASD</th></tr>
             <tr><td>Direct net uplift per anchor</td><td class="num">${f(r.directStrength,0)} lb</td><td class="num">${f(r.directASD,0)} lb</td></tr>
+            <tr><td>MWFRS eccentricity add per critical anchor${r.eccCase ? ` (${esc(r.eccCase.label)}: CNW ${f(r.eccCase.cnw,2)}, CNL ${f(r.eccCase.cnl,2)})` : ""}</td><td class="num">${f(r.eccAnchorStrength,0)} lb</td><td class="num">${f(r.eccAnchorASD,0)} lb</td></tr>
             <tr><td>Overturning add per critical anchor</td><td class="num">${f(r.otAnchorStrength,0)} lb</td><td class="num">${f(r.otAnchorASD,0)} lb</td></tr>
             <tr><td>Total critical anchor tension</td><td class="num">${f(r.tensionStrength,0)} lb</td><td class="num">${f(r.tensionASD,0)} lb</td></tr>
             <tr><td>Anchor shear</td><td class="num">${f(r.shearStrength,0)} lb</td><td class="num">${f(r.shearASD,0)} lb</td></tr>
@@ -1373,14 +1453,15 @@
         <h3>Panel and Connection Screen</h3>
         <table>
           <tbody>
-            <tr><th>Item</th><th class="num">Demand</th><th class="num">Capacity</th><th>Status</th></tr>
-            ${superConnRows || '<tr><td colspan="4">Connection check disabled.</td></tr>'}
+            <tr><th>Item</th><th class="num">Demand</th><th class="num">Capacity (basis)</th><th class="num">Demand at capacity basis / capacity</th><th>Status</th></tr>
+            ${superConnRows || '<tr><td colspan="5">Connection check disabled.</td></tr>'}
           </tbody>
         </table>
         <h3>Scope Conditions</h3>
         <ul>
           <li>This is a preliminary screening calculation, not a sealed design.</li>
-          <li>The structure is screened as an open building / free roof using pitched free-roof C_N coefficients. A hip free roof is not directly tabulated in ASCE 7; the engineer of record must confirm this analog (or wind-tunnel/rational analysis) before sealing.${r.hlOK ? "" : " h/L is OUTSIDE the 0.25-1.0 range of the free-roof figures."}</li>
+          <li>The structure is screened as an open building / free roof using pitched free-roof C_N coefficients. A hip free roof is not directly tabulated in ASCE 7; the engineer of record must confirm this analog (or wind-tunnel/rational analysis) before sealing.${r.hlOK ? "" : " h/L is OUTSIDE the 0.25-1.0 range of the free-roof figures."}${d.roofType === "lowslope" ? " The low-slope/flat option is ALSO screened with the pitched free-roof coefficients (MWFRS held at the 7.5 deg row for flatter slopes). ASCE 7 names monoslope free roofs as their own shape; monoslope coefficients are not in this tool - engineer of record to confirm." : ""}</li>
+          <li>Anchor tension = uniform share of net uplift + MWFRS eccentricity add + lateral overturning add. The eccentricity add is the amount by which the worse post line (CNW/CNL split across the roof width, two post lines at the overturning base width, lateral force acting downwind) exceeds the uniform share plus lateral overturning; it is zero when that sum already governs, and zero for the legacy-Cn and area-weighted options. Roof-to-beam bracket demand is the larger of the global average and the rafter end reaction, assuming one bracket per rafter end; post-mount demand is per post (all anchors of that post).</li>
           <li>Wood member checks use editable screening values and simplified load distribution. Confirm species, grade, section sizes, NDS adjustment factors (especially CM for exterior exposure), composite action, effective spans, and load path before sealing.</li>
           <li>${r.unbalancedFlag ? "Unbalanced (across-the-ridge) snow per ASCE 7 Sec. 7.6.1 applies at this slope and is NOT computed by this screen; evaluate it in the sealed calculation." : "Confirm unbalanced/drift snow applicability in the sealed calculation."}</li>
           <li>Concrete anchor design must be completed using actual slab thickness, reinforcement, edge distances, concrete strength, anchor product evaluation, and ACI 318 provisions. The built-in breakout value is an upper-bound informational screen only.</li>
